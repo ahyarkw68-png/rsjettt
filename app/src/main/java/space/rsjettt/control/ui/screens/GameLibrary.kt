@@ -6,6 +6,12 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,15 +53,28 @@ import space.rsjettt.control.ui.theme.Muted
 
 @Composable
 private fun GameRow(game: Game, action: String, onClick: () -> Unit) {
-    val image = remember(game.packageName) { game.icon.toBitmap(96, 96).asImageBitmap() }
+    val image = remember(game.packageName) { game.icon.toBitmap(128, 128).asImageBitmap() }
+    val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.04f))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(image, null, Modifier.size(44.dp))
-        Text(game.name, Modifier.weight(1f), maxLines = 1)
-        Text(action, color = Muted, fontSize = 12.sp)
+        Image(image, null, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)))
+        Text(game.name, Modifier.weight(1f), maxLines = 2, fontWeight = FontWeight.Bold)
+        Text(
+            action,
+            Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp),
+            color = Color.Black,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Black,
+        )
     }
 }
 
@@ -88,7 +107,7 @@ fun GameLibrary(vm: MainViewModel, settings: AppSettings) {
         PanelTitle("Game Library · ${games.size}", SpaceIcons.Dashboard)
         if (games.isEmpty()) Text("Belum ada game. Tambahkan lewat tombol di bawah.", color = Muted, fontSize = 13.sp)
         games.forEach { game ->
-            GameRow(game, "Main ›") {
+            GameRow(game, "▶  MAIN") {
                 vm.startSession()
                 if (overlayAllowed) OverlayService.start(context)
                 launching = game.packageName
@@ -141,7 +160,7 @@ fun GameLibrary(vm: MainViewModel, settings: AppSettings) {
             text = {
                 LazyColumn(Modifier.height(360.dp)) {
                     items(others, key = { it.packageName }) { app ->
-                        GameRow(app, "Tambah") {
+                        GameRow(app, "TAMBAH") {
                             vm.addGame(app.packageName)
                             adding = false
                         }

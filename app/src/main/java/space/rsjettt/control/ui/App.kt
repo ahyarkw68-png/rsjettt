@@ -54,7 +54,7 @@ import space.rsjettt.control.ui.theme.Navy
 import space.rsjettt.control.ui.theme.SpaceTheme
 
 private enum class Page(val label: String, val icon: ImageVector, val inNavigation: Boolean = true) {
-    DASHBOARD("Dashboard", SpaceIcons.Dashboard),
+    DASHBOARD("Home", SpaceIcons.Dashboard),
     CONTROL("Control", SpaceIcons.Control),
     PERFORMANCE("Performance", SpaceIcons.Performance),
     SETTINGS("Settings", SpaceIcons.Settings),
