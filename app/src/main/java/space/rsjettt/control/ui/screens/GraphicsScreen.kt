@@ -80,7 +80,7 @@ fun GraphicsScreen(vm: MainViewModel, settings: AppSettings, onBack: () -> Unit)
             }
             GlassPanel {
                 Text(
-                    "Pengaturan ini hanya mengubah tampilan RSJETTT SPACE. Grafis dan FPS Free Fire " +
+                    "Pengaturan ini hanya mengubah tampilan rsjettt space. Grafis dan FPS Free Fire " +
                         "tidak diubah; atur grafis game lewat menu pengaturan di dalam game.",
                     color = Muted, fontSize = 12.sp,
                 )

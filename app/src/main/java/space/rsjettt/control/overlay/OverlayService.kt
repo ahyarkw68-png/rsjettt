@@ -6,8 +6,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -20,7 +18,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -42,6 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import space.rsjettt.control.R
 import space.rsjettt.control.data.DeviceMonitor
 import space.rsjettt.control.data.formatBytes
@@ -55,6 +53,8 @@ class OverlayService : Service() {
     /** Context jendela: ukurannya mengikuti rotasi layar. */
     private lateinit var ui: Context
     private var handleY = -1
+    private var highRefresh = false
+    private var keepAwake = false
     private var tempGauge: GaugeView? = null
     private var ramGauge: GaugeView? = null
     private lateinit var monitor: DeviceMonitor
@@ -224,6 +224,7 @@ class OverlayService : Service() {
         }
         windows.addView(view, layout)
         handle = view
+        view.post { if (handle === view) applyWindowOptions() }
     }
 
     private fun closePanel() {
@@ -319,16 +320,16 @@ class OverlayService : Service() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         addView(
-            ImageView(ui).apply { setImageResource(R.drawable.ic_launcher_fg) },
-            LinearLayout.LayoutParams(dp(58), dp(58)),
+            ImageView(ui).apply { setImageResource(R.drawable.logo) },
+            LinearLayout.LayoutParams(dp(60), dp(60)),
         )
-        addView(text("RSJETTT", 17f).apply {
+        addView(text("rsjettt", 18f).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.18f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
             setPadding(0, 0, 0, 0)
         })
-        addView(text("GAME SPACE", 9f, BLUE).apply {
+        addView(text("space", 9f, BLUE).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.4f
             setPadding(0, 0, 0, 0)
@@ -384,7 +385,7 @@ class OverlayService : Service() {
                     else NotificationManager.INTERRUPTION_FILTER_PRIORITY,
                 )
             } else {
-                openSettings(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, false)
+                toast("Izin belum aktif. Aktifkan di aplikasi rsjettt space sebelum main.")
             }
         }
 
@@ -399,16 +400,30 @@ class OverlayService : Service() {
             writeSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, if (brightnessLocked) 1 else manual)
         }
 
-        val hz = handle?.display?.refreshRate?.toInt()
-        tile(right, "Layar ${hz ?: "—"} Hz", ICON_SCREEN, false) {
-            openSettings(Settings.ACTION_DISPLAY_SETTINGS, false)
+        val hz = handle?.display?.refreshRate?.roundToInt()
+        tile(right, "Hz Tinggi ${hz ?: "—"}", ICON_SCREEN, highRefresh) {
+            highRefresh = !highRefresh
+            applyWindowOptions()
+            toast(if (highRefresh) "Meminta refresh rate tertinggi. HP atau game bisa menolaknya." else "Refresh rate kembali normal")
         }
-        tile(right, "Tuner DNS", ICON_DNS, false) {
-            getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText("DNS", "one.one.one.one"))
-            toast("one.one.one.one disalin. Tempel di menu DNS Pribadi.")
-            openSettings(Settings.ACTION_WIRELESS_SETTINGS, false)
+        tile(right, "Layar Nyala", ICON_AWAKE, keepAwake) {
+            keepAwake = !keepAwake
+            applyWindowOptions()
         }
+    }
+
+    /** Opsi ditempelkan ke jendela tab, sehingga berlaku selama overlay aktif. */
+    private fun applyWindowOptions() {
+        val view = handle ?: return
+        val layout = view.layoutParams as WindowManager.LayoutParams
+        layout.flags = if (keepAwake) {
+            layout.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        } else {
+            layout.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+        }
+        val fastest = view.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 0f
+        layout.preferredRefreshRate = if (highRefresh) fastest else 0f
+        windows.updateViewLayout(view, layout)
     }
 
     private fun addSliders(body: LinearLayout, wide: Boolean) {
@@ -458,15 +473,8 @@ class OverlayService : Service() {
         if (Settings.System.canWrite(this)) {
             Settings.System.putInt(contentResolver, name, value)
         } else {
-            openSettings(Settings.ACTION_MANAGE_WRITE_SETTINGS, true)
+            toast("Izin belum aktif. Aktifkan di aplikasi rsjettt space sebelum main.")
         }
-    }
-
-    private fun openSettings(action: String, forThisApp: Boolean) {
-        val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (forThisApp) intent.data = Uri.parse("package:$packageName")
-        closePanel()
-        runCatching { startActivity(intent) }.onFailure { toast("Menu ini tidak tersedia di HP ini") }
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
@@ -497,7 +505,7 @@ class OverlayService : Service() {
         private const val ICON_ROTATE = "M5 9a8 8 0 0 1 14-2 M19 3v4h-4 M19 15a8 8 0 0 1-14 2 M5 21v-4h4"
         private const val ICON_SUN = "M12 8a4 4 0 1 0 0.01 0z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M19 5l-1.5 1.5 M6.5 17.5L5 19"
         private const val ICON_SCREEN = "M3 5h18v12H3z M9 21h6 M12 17v4"
-        private const val ICON_DNS = "M3 9a13 13 0 0 1 18 0 M6 13a8.5 8.5 0 0 1 12 0 M9 17a4 4 0 0 1 6 0 M12 20h.01"
+        private const val ICON_AWAKE = "M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0.01 0z"
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, OverlayService::class.java))

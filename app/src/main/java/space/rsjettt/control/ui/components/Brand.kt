@@ -8,10 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -37,12 +35,9 @@ import space.rsjettt.control.ui.theme.LocalEffects
 
 @Composable
 fun Logo() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Image(painterResource(R.drawable.ic_launcher_fg), "Logo RSJETTT SPACE", Modifier.size(64.dp))
-        Column {
-            Text("RSJETTT SPACE", fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-            Text("CONTROL CSS", fontSize = 11.sp, letterSpacing = 4.sp, color = MaterialTheme.colorScheme.primary)
-        }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(painterResource(R.drawable.logo), "Logo rsjettt space", Modifier.size(132.dp))
+        Text("rsjettt space", fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
     }
 }
 

@@ -1,5 +1,6 @@
 package space.rsjettt.control.ui.screens
 
+import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -61,9 +62,14 @@ private fun GameRow(game: Game, action: String, onClick: () -> Unit) {
 fun GameLibrary(vm: MainViewModel, settings: AppSettings) {
     val context = LocalContext.current
     var refresh by remember { mutableStateOf(0) }
+    val notifications = remember { context.getSystemService(NotificationManager::class.java) }
+    var writeAllowed by remember { mutableStateOf(Settings.System.canWrite(context)) }
+    var quietAllowed by remember { mutableStateOf(notifications.isNotificationPolicyAccessGranted) }
     var overlayAllowed by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     LifecycleResumeEffect(Unit) {
         overlayAllowed = Settings.canDrawOverlays(context)
+        writeAllowed = Settings.System.canWrite(context)
+        quietAllowed = notifications.isNotificationPolicyAccessGranted
         refresh++
         onPauseOrDispose { }
     }
@@ -93,6 +99,21 @@ fun GameLibrary(vm: MainViewModel, settings: AppSettings) {
                 vm.startSession()
                 OverlayService.start(context)
             }) { Text("Aktifkan panel sekarang") }
+        }
+        if (overlayAllowed && (!writeAllowed || !quietAllowed)) {
+            Text("Aktifkan sekali di sini agar tombol panel bekerja tanpa keluar game.", color = Muted, fontSize = 12.sp)
+            if (!writeAllowed) {
+                FormaButton(onClick = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")),
+                    )
+                }, variant = FormaButtonVariant.Outlined) { Text("Izin kecerahan & rotasi") }
+            }
+            if (!quietAllowed) {
+                FormaButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                }, variant = FormaButtonVariant.Outlined) { Text("Izin Jangan Ganggu") }
+            }
         }
         if (!overlayAllowed) {
             Text("Untuk panel di dalam game, izinkan \"Tampil di atas aplikasi lain\".", color = Muted, fontSize = 12.sp)
