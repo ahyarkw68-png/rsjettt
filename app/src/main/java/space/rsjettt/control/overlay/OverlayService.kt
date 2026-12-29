@@ -27,15 +27,19 @@ import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
-import android.widget.ImageView
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
+import java.util.concurrent.Executors
+import android.content.SharedPreferences
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -43,6 +47,8 @@ import kotlin.math.roundToInt
 import space.rsjettt.control.R
 import space.rsjettt.control.data.DeviceMonitor
 import space.rsjettt.control.data.formatBytes
+import space.rsjettt.control.data.DeviceSnapshot
+import space.rsjettt.control.data.GameMonitor
 
 /**
  * Panel dalam game: geser tab di tepi kiri ke kanan.
@@ -55,8 +61,6 @@ class OverlayService : Service() {
     private var handleY = -1
     private var highRefresh = false
     private var keepAwake = false
-    private var tempGauge: GaugeView? = null
-    private var ramGauge: GaugeView? = null
     private lateinit var monitor: DeviceMonitor
     private val handler = Handler(Looper.getMainLooper())
     private val clock = SimpleDateFormat("HH:mm", Locale.US)
@@ -64,19 +68,126 @@ class OverlayService : Service() {
     private var panel: View? = null
     private var hud: TextView? = null
     private var stats: TextView? = null
+    private var temperatureGauge: GaugeView? = null
+    private var ramGauge: GaugeView? = null
+    private var tileWidth = 0
+    private val network = Executors.newSingleThreadExecutor()
+    private lateinit var prefs: SharedPreferences
+    @Volatile private var pingMs: Int? = null
+    @Volatile private var pinging = false
+    private var hot = false
+    private val rows = mutableMapOf<String, Pair<TextView, SparklineView?>>()
+    private val series = mutableMapOf<String, ArrayDeque<Float>>()
 
     private val ticker = object : Runnable {
         override fun run() {
             val s = monitor.read()
             val temp = s.battery.temperatureC?.let { "$it °C" } ?: "—"
-            val line = "RAM ${(s.ram.fraction * 100).toInt()}%  •  Baterai ${s.battery.percent ?: "—"}%  •  $temp"
-            val speed = s.network.rxPerSecond?.let { "${formatBytes(it)}/s" } ?: "—"
+            // Ping hanya dikirim saat angkanya terlihat, agar hemat baterai dan data.
+            if (panel != null || hud != null) measurePing()
+            checkHeat(s.battery.temperatureC)
             stats?.text = "${clock.format(Date())}  •  ${s.battery.percent ?: "—"}%  •  $temp"
-            tempGauge?.fraction = (s.battery.temperatureC ?: 0f) / 60f
-            ramGauge?.fraction = s.ram.fraction
-            hud?.text = "$line  •  ↓ $speed"
-            handler.postDelayed(this, 2_000)
+            hud?.text = "Ping ${pingMs?.let { "$it ms" } ?: "—"}  •  RAM ${(s.ram.fraction * 100).toInt()}%  •  " +
+                "${s.battery.percent ?: "—"}%  •  $temp"
+            updateMonitor(s)
+            // Skala suhu 20–50 °C agar perubahannya terlihat.
+            temperatureGauge?.show(s.battery.temperatureC?.let { (it - 20f) / 30f }, temp)
+            ramGauge?.show(s.ram.fraction, "${(s.ram.fraction * 100).toInt()}%")
+            // Saat hanya tab yang tampil, cukup periksa suhu tiap 10 detik.
+            handler.postDelayed(this, if (panel != null || hud != null) 2_000 else 10_000)
         }
+    }
+
+    private fun measurePing() {
+        if (pinging) return
+        pinging = true
+        network.execute {
+            pingMs = GameMonitor.ping()
+            pinging = false
+        }
+    }
+
+    private fun refreshNow() {
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
+    }
+
+    private fun record(name: String, value: Float?) {
+        if (value == null) return
+        val list = series.getOrPut(name) { ArrayDeque() }
+        list.addLast(value)
+        while (list.size > 30) list.removeFirst()
+    }
+
+    private fun updateMonitor(s: DeviceSnapshot) {
+        val ping = pingMs
+        val ram = s.ram.fraction * 100
+        record("Ping", ping?.toFloat())
+        record("RAM", ram)
+        record("Suhu", s.battery.temperatureC)
+        if (rows.isEmpty()) return
+        fun set(name: String, value: String, scale: Float = 100f) {
+            val (label, graph) = rows[name] ?: return
+            label.text = "$name  $value"
+            graph?.show(series[name].orEmpty().toList(), scale)
+        }
+        val speed = s.network.rxPerSecond?.let { "${formatBytes(it)}/s" } ?: "—"
+        val mhz = GameMonitor.cpuMhz()?.let { "$it MHz" } ?: "Not Supported"
+        val current = GameMonitor.batteryMilliAmps(this)?.let { " • $it mA" } ?: ""
+        set("FPS", "Not Supported")
+        set("Ping", ping?.let { "$it ms*" } ?: "—", 300f)
+        set("CPU", mhz)
+        set("GPU", "Not Supported")
+        set("RAM", "${ram.toInt()}%")
+        set("Suhu", s.battery.temperatureC?.let { "$it °C" } ?: "Not Supported", 60f)
+        set("Baterai", "${s.battery.percent ?: "—"}%$current")
+        set("Jaringan", "↓ $speed")
+    }
+
+    /** Tiga bacaan ringkas di tengah HUD. */
+    private fun monitorPanel() = LinearLayout(ui).apply {
+        rows.clear()
+        listOf("Ping", "CPU", "Jaringan").forEach { name ->
+            val label = text("$name  …", 9f, Color.LTGRAY).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(0, dp(2), 0, dp(2))
+            }
+            rows[name] = label to null
+            addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+    }
+
+    /** Peringatan panas, dengan jeda 40–43 °C agar tidak berulang-ulang. */
+    private fun checkHeat(temperature: Float?) {
+        val severe = GameMonitor.thermalSevere(this)
+        val value = temperature ?: 0f
+        if (!hot && (value >= 43f || severe)) {
+            hot = true
+            if (prefs.getBoolean(KEY_ALERT, true)) {
+                toast("HP terlalu panas. Istirahat sebentar, lepas casing, dan hindari bermain sambil mengisi daya.")
+            }
+        } else if (hot && value <= 40f && !severe) {
+            hot = false
+        }
+        if (hot && prefs.getBoolean(KEY_COOLING, false)) cool() else restoreBrightness()
+    }
+
+    /** Meredupkan layar selama panas, lalu mengembalikan setelan semula. */
+    private fun cool() {
+        if (prefs.contains(KEY_SAVED) || !Settings.System.canWrite(this)) return
+        val level = readSetting(Settings.System.SCREEN_BRIGHTNESS, 128)
+        val mode = readSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
+        prefs.edit().putInt(KEY_SAVED, level).putInt(KEY_SAVED_MODE, mode).apply()
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS, minOf(level, 70))
+    }
+
+    private fun restoreBrightness() {
+        if (!prefs.contains(KEY_SAVED) || !Settings.System.canWrite(this)) return
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS, prefs.getInt(KEY_SAVED, 128))
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, prefs.getInt(KEY_SAVED_MODE, 0))
+        prefs.edit().remove(KEY_SAVED).remove(KEY_SAVED_MODE).apply()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -87,6 +198,7 @@ class OverlayService : Service() {
         ui = createDisplayContext(display).createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
         windows = ui.getSystemService(WindowManager::class.java)
         monitor = DeviceMonitor(this)
+        prefs = getSharedPreferences("overlay", Context.MODE_PRIVATE)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -123,6 +235,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        network.shutdownNow()
+        restoreBrightness()
         listOfNotNull(handle, panel, hud).forEach { windows.removeView(it) }
         handle = null
         panel = null
@@ -140,7 +254,7 @@ class OverlayService : Service() {
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_session)
             .setContentTitle("Panel dalam game aktif")
-            .setContentText("Geser tab biru di tepi kiri ke kanan")
+            .setContentText("Geser tab neon di tepi kiri ke kanan")
             .addAction(Notification.Action.Builder(null, "Matikan", stop).build())
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
@@ -182,9 +296,9 @@ class OverlayService : Service() {
                 text = "›"
                 textSize = 18f
                 gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                setTextColor(Color.BLACK)
                 background = GradientDrawable().apply {
-                    setColor(BLUE)
+                    setColor(INK)
                     setStroke(dp(1), Color.WHITE)
                     val r = dp(14).toFloat()
                     cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
@@ -231,8 +345,9 @@ class OverlayService : Service() {
         panel?.let { windows.removeView(it) }
         panel = null
         stats = null
-        tempGauge = null
+        temperatureGauge = null
         ramGauge = null
+        rows.clear()
         handle?.visibility = View.VISIBLE
     }
 
@@ -240,109 +355,95 @@ class OverlayService : Service() {
         if (panel != null) return
         handle?.visibility = View.INVISIBLE
         val screen = windows.currentWindowMetrics.bounds
-        val wide = screen.width() > screen.height()
+        val landscape = screen.width() > screen.height()
+        val width = minOf(screen.width() - dp(16), dp(680))
+        // Portrait: enam kolom tombol harus muat di antara dua pengukur.
+        tileWidth = if (landscape) dp(52) else (width - dp(2 * 26 + 24)) / 6
+
+        val left = GridLayout(ui).apply { columnCount = 3 }
+        val right = GridLayout(ui).apply { columnCount = 3 }
+        fillTiles(left, right)
+
+        val center = LinearLayout(ui).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), 0, dp(8), 0)
+        }
+        center.addView(
+            text("RSJETTT SPACE", 13f).apply {
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
+                letterSpacing = 0.12f
+                gravity = Gravity.CENTER
+                setShadowLayer(dp(8).toFloat(), 0f, 0f, INK)
+                setPadding(0, dp(1), 0, dp(3))
+            },
+            LinearLayout.LayoutParams(-1, -2),
+        )
+        stats = text("Membaca…", 12f, INK).apply {
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+        }
+        center.addView(stats, LinearLayout.LayoutParams(-1, -2))
+        center.addView(monitorPanel(), LinearLayout.LayoutParams(-1, -2))
+        addSliders(center)
+        val footer = LinearLayout(ui).apply { gravity = Gravity.CENTER }
+        fun TextView.chamfer() {
+            background = NeonShape(
+                dp(8).toFloat(), Color.argb(120, 45, 45, 45), Color.argb(160, 8, 8, 8), dp(1).toFloat(),
+            )
+        }
+        footer.addView(text("▾  TUTUP", 11f).apply {
+            chamfer()
+            setPadding(dp(16), dp(6), dp(16), dp(4))
+            setOnClickListener { closePanel() }
+        })
+        footer.addView(text("⏻  MATIKAN", 11f, DANGER).apply {
+            chamfer()
+            setPadding(dp(16), dp(6), dp(16), dp(4))
+            setOnClickListener { stopSelf() }
+        })
+        center.addView(footer, LinearLayout.LayoutParams(-1, -2))
+
+        val temperature = GaugeView(ui, "SUHU", mirrored = false).also { temperatureGauge = it }
+        val ram = GaugeView(ui, "RAM", mirrored = true).also { ramGauge = it }
+        val wings = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
+        wings.addView(temperature, LinearLayout.LayoutParams(dp(26), dp(112)))
+        wings.addView(left, LinearLayout.LayoutParams(-2, -2))
+        if (landscape) {
+            wings.addView(center, LinearLayout.LayoutParams(0, -2, 1f))
+        } else {
+            wings.addView(View(ui), LinearLayout.LayoutParams(0, 1, 1f))
+        }
+        wings.addView(right, LinearLayout.LayoutParams(-2, -2))
+        wings.addView(ram, LinearLayout.LayoutParams(dp(26), dp(112)))
 
         val body = LinearLayout(ui).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setPadding(dp(12), dp(4), dp(12), dp(6))
         }
-        body.addView(
-            text("GS-MODE", 12f).apply {
-                gravity = Gravity.CENTER
-                letterSpacing = 0.2f
-                background = NeonShape(dp(10).toFloat(), BLUE, Color.rgb(8, 70, 160), dp(1).toFloat())
-                setPadding(dp(34), dp(3), dp(34), dp(3))
-            },
-            LinearLayout.LayoutParams(-2, -2),
-        )
-
-        tempGauge = GaugeView(ui)
-        ramGauge = GaugeView(ui)
-        val left = LinearLayout(ui)
-        val right = LinearLayout(ui)
-        fillTiles(left, right)
-
-        val main = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
-        if (wide) {
-            main.addView(gauge(tempGauge!!, "SUHU"))
-            main.addView(left)
-            main.addView(emblem(), LinearLayout.LayoutParams(dp(150), -2))
-            main.addView(right)
-            main.addView(gauge(ramGauge!!, "RAM"))
-            body.addView(main, LinearLayout.LayoutParams(-2, -2))
-        } else {
-            main.addView(gauge(tempGauge!!, "SUHU"))
-            main.addView(emblem(), LinearLayout.LayoutParams(dp(170), -2))
-            main.addView(gauge(ramGauge!!, "RAM"))
-            body.addView(main, LinearLayout.LayoutParams(-2, -2))
-            body.addView(left, LinearLayout.LayoutParams(-2, -2))
-            body.addView(right, LinearLayout.LayoutParams(-2, -2))
-        }
-        addSliders(body, wide)
-
-        val footer = LinearLayout(ui).apply { gravity = Gravity.CENTER }
-        footer.addView(text("▾  Tutup", 12f).apply {
-            setPadding(dp(20), dp(6), dp(20), dp(6))
-            setOnClickListener { closePanel() }
-        })
-        footer.addView(text("⏻  Matikan", 12f, DANGER).apply {
-            setPadding(dp(20), dp(6), dp(20), dp(6))
-            setOnClickListener { stopSelf() }
-        })
-        body.addView(footer, LinearLayout.LayoutParams(-2, -2))
+        if (!landscape) body.addView(center, LinearLayout.LayoutParams(-1, -2))
+        body.addView(wings, LinearLayout.LayoutParams(-1, -2))
 
         val card = ScrollView(ui).apply {
-            background = NeonShape(
-                dp(28).toFloat(), Color.argb(238, 8, 24, 58), Color.argb(238, 2, 6, 18), dp(2).toFloat(),
+            background = HudShape(
+                dp(18).toFloat(), dp(14).toFloat(),
+                Color.argb(225, 24, 24, 24), Color.argb(240, 0, 0, 0), dp(1).toFloat(),
             )
             isClickable = true
             isVerticalScrollBarEnabled = false
             addView(body)
         }
-        val width = minOf(screen.width() - dp(16), dp(if (wide) 640 else 340))
         val scrim = FrameLayout(ui).apply {
             val place = FrameLayout.LayoutParams(width, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-            place.bottomMargin = dp(8)
+            place.setMargins(0, dp(8), 0, dp(4))
             addView(card, place)
             setOnClickListener { closePanel() }
         }
         windows.addView(scrim, params(-1, -1, Gravity.TOP or Gravity.LEFT))
         panel = scrim
-        card.translationX = -screen.width().toFloat()
-        card.animate().translationX(0f).setDuration(220).start()
-        handler.removeCallbacks(ticker)
-        handler.post(ticker)
-    }
-
-    /** Lambang tengah: segi enam RSJETTT, jam, baterai, dan suhu. */
-    private fun emblem() = LinearLayout(ui).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        addView(
-            ImageView(ui).apply { setImageResource(R.drawable.logo) },
-            LinearLayout.LayoutParams(dp(60), dp(60)),
-        )
-        addView(text("rsjettt", 18f).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.18f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
-            setPadding(0, 0, 0, 0)
-        })
-        addView(text("space", 9f, BLUE).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.4f
-            setPadding(0, 0, 0, 0)
-        })
-        stats = text("Membaca…", 9f, Color.LTGRAY).apply { gravity = Gravity.CENTER }
-        addView(stats)
-    }
-
-    private fun gauge(view: GaugeView, label: String) = LinearLayout(ui).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        addView(view, LinearLayout.LayoutParams(dp(24), dp(70)))
-        addView(text(label, 9f, BLUE).apply { gravity = Gravity.CENTER })
+        card.translationY = dp(240).toFloat()
+        card.animate().translationY(0f).setDuration(260).setInterpolator(OvershootInterpolator(0.8f)).start()
+        refreshNow()
     }
 
     private fun text(value: String, size: Float, color: Int = Color.WHITE) = TextView(ui).apply {
@@ -352,26 +453,26 @@ class OverlayService : Service() {
         setPadding(0, dp(5), 0, dp(5))
     }
 
-    private fun fillTiles(left: LinearLayout, right: LinearLayout) {
+    private fun fillTiles(left: GridLayout, right: GridLayout) {
         left.removeAllViews()
         right.removeAllViews()
-        fun tile(row: LinearLayout, label: String, icon: String, active: Boolean, onClick: () -> Unit) {
+        fun tile(grid: GridLayout, label: String, icon: String, active: Boolean, onClick: () -> Unit) {
             val cell = LinearLayout(ui).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(6), 0, dp(2))
+                setPadding(0, dp(4), 0, 0)
                 setOnClickListener {
                     onClick()
                     if (panel != null) fillTiles(left, right)
                 }
             }
-            cell.addView(TileIcon(ui, icon, active), LinearLayout.LayoutParams(dp(42), dp(42)))
-            cell.addView(text(label, 9f).apply {
+            cell.addView(TileIcon(ui, icon, active), LinearLayout.LayoutParams(dp(36), dp(36)))
+            cell.addView(text(label, 8f).apply {
                 gravity = Gravity.CENTER
                 maxLines = 2
-                setPadding(0, dp(3), 0, 0)
+                setPadding(0, dp(2), 0, 0)
             })
-            row.addView(cell, LinearLayout.LayoutParams(dp(64), -2))
+            grid.addView(cell, ViewGroup.LayoutParams(tileWidth, dp(64)))
         }
 
         tile(left, "Info Monitor", ICON_INFO, hud != null) { toggleHud() }
@@ -406,6 +507,30 @@ class OverlayService : Service() {
             applyWindowOptions()
             toast(if (highRefresh) "Meminta refresh rate tertinggi. HP atau game bisa menolaknya." else "Refresh rate kembali normal")
         }
+        val blocked = notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALARMS
+        tile(left, "Blokir Notif", ICON_BLOCK, blocked) {
+            if (notifications.isNotificationPolicyAccessGranted) {
+                notifications.setInterruptionFilter(
+                    if (blocked) NotificationManager.INTERRUPTION_FILTER_ALL
+                    else NotificationManager.INTERRUPTION_FILTER_ALARMS,
+                )
+            } else {
+                toast("Izin belum aktif. Aktifkan di aplikasi rsjettt space sebelum main.")
+            }
+        }
+
+        val alert = prefs.getBoolean(KEY_ALERT, true)
+        tile(right, "Heat Alert", ICON_HEAT, alert) { prefs.edit().putBoolean(KEY_ALERT, !alert).apply() }
+        val cooling = prefs.getBoolean(KEY_COOLING, false)
+        tile(right, "Screen Cooling", ICON_SNOW, cooling) {
+            if (!cooling && !Settings.System.canWrite(this)) {
+                toast("Izin kecerahan belum aktif. Aktifkan di aplikasi rsjettt space.")
+            } else {
+                prefs.edit().putBoolean(KEY_COOLING, !cooling).apply()
+                refreshNow()
+            }
+        }
+
         tile(right, "Layar Nyala", ICON_AWAKE, keepAwake) {
             keepAwake = !keepAwake
             applyWindowOptions()
@@ -426,18 +551,18 @@ class OverlayService : Service() {
         windows.updateViewLayout(view, layout)
     }
 
-    private fun addSliders(body: LinearLayout, wide: Boolean) {
+    private fun addSliders(body: LinearLayout) {
         val container = LinearLayout(ui).apply {
-            orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            orientation = LinearLayout.VERTICAL
         }
         fun slider(label: String, max: Int, value: Int, onChange: (Int) -> Unit) {
             val row = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
-            row.addView(text(label, 10f, BLUE))
+            row.addView(text(label.uppercase(Locale.US), 9f, INK))
             row.addView(
                 SeekBar(ui).apply {
                     this.max = max
                     progress = value
-                    progressTintList = ColorStateList.valueOf(BLUE)
+                    progressTintList = ColorStateList.valueOf(INK)
                     thumbTintList = ColorStateList.valueOf(Color.WHITE)
                     setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -450,10 +575,7 @@ class OverlayService : Service() {
                 },
                 LinearLayout.LayoutParams(0, -2, 1f),
             )
-            container.addView(
-                row,
-                if (wide) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2),
-            )
+            container.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
         slider("Cerah", 255, readSetting(Settings.System.SCREEN_BRIGHTNESS, 128).coerceIn(0, 255)) {
             writeSetting(Settings.System.SCREEN_BRIGHTNESS, it.coerceAtLeast(5))
@@ -486,19 +608,28 @@ class OverlayService : Service() {
             return
         }
         val view = text("Membaca…", 10f).apply {
-            background = rounded(Color.argb(180, 0, 0, 0), 8)
+            background = rounded(Color.argb(200, 0, 0, 0), 8).apply { setStroke(dp(1), INK) }
             setPadding(dp(8), dp(3), dp(8), dp(3))
         }
         windows.addView(view, params(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, touchable = false))
         hud = view
+        refreshNow()
     }
 
     companion object {
         private const val ACTION_STOP = "space.rsjettt.control.STOP_OVERLAY"
         private const val CHANNEL = "overlay"
         private const val ID = 2
-        private val BLUE = Color.rgb(30, 139, 255)
-        private val DANGER = Color.rgb(255, 92, 122)
+        private const val KEY_ALERT = "heat_alert"
+        private const val KEY_COOLING = "screen_cooling"
+        private const val KEY_SAVED = "saved_brightness"
+        private const val KEY_SAVED_MODE = "saved_mode"
+        private const val ICON_BLOCK = "M12 3a9 9 0 1 0 0.01 0z M5.6 5.6l12.8 12.8"
+        private const val ICON_HEAT = "M12 3l10 18H2z M12 10v5 M12 18h.01"
+        private const val ICON_SNOW = "M12 2v20 M3.5 7l17 10 M20.5 7l-17 10"
+        private val METAL = Color.rgb(190, 190, 190)
+        private val INK = Color.WHITE
+        private val DANGER = Color.rgb(170, 170, 170)
 
         private const val ICON_INFO = "M12 3a9 9 0 1 0 0.01 0z M12 11v6 M12 7.5h.01"
         private const val ICON_MOON = "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"

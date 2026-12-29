@@ -37,6 +37,7 @@ fun PerformanceScreen(vm: MainViewModel, settings: AppSettings, device: DeviceSt
                 GlassPanel { Text("Membaca data perangkat…") }
                 return@ScreenColumns
             }
+            SupportPanel(s)
             GlassPanel {
                 PanelTitle("Penggunaan RAM · ${(s.ram.fraction * 100).toInt()}%", SpaceIcons.Memory)
                 InfoRow("Terpakai", "${formatBytes(s.ram.used)} / ${formatBytes(s.ram.total)}")

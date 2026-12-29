@@ -27,7 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk rsjettt-space.apk
-          gh release create "v1.3.0-build${{ github.run_number }}" rsjettt-space.apk \
-            --title "rsjettt space 1.3.0 (logo baru, panel tetap di game)" \
+          gh release create "v1.5.0-build${{ github.run_number }}" rsjettt-space.apk \
+            --title "rsjettt space 1.5.0 (HUD hitam putih)" \
             --notes "APK release (dipangkas R8), ditandatangani kunci debug. Android 12 ke atas." \
             --target "${{ github.sha }}"
