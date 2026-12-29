@@ -40,6 +40,7 @@ import space.rsjettt.control.data.loadOtherApps
 import space.rsjettt.control.overlay.OverlayService
 import space.rsjettt.control.ui.MainViewModel
 import space.rsjettt.control.ui.components.GlassPanel
+import space.rsjettt.control.ui.components.LaunchOverlay
 import space.rsjettt.control.ui.components.PanelTitle
 import space.rsjettt.control.ui.components.SpaceIcons
 import space.rsjettt.control.ui.theme.Muted
@@ -75,6 +76,13 @@ fun GameLibrary(vm: MainViewModel, settings: AppSettings) {
     }
     val games = remember(settings.addedGames, refresh) { context.loadGames(settings.addedGames) }
     var adding by remember { mutableStateOf(false) }
+    var launching by remember { mutableStateOf<String?>(null) }
+    launching?.let { target ->
+        LaunchOverlay {
+            launching = null
+            context.launchPackage(target)
+        }
+    }
 
     GlassPanel {
         PanelTitle("Game Library · ${games.size}", SpaceIcons.Dashboard)
@@ -83,7 +91,7 @@ fun GameLibrary(vm: MainViewModel, settings: AppSettings) {
             GameRow(game, "Main ›") {
                 vm.startSession()
                 if (overlayAllowed) OverlayService.start(context)
-                context.launchPackage(game.packageName)
+                launching = game.packageName
             }
             if (game.manual) {
                 Text(

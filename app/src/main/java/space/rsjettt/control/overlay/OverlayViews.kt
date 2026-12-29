@@ -15,7 +15,7 @@ import android.view.View
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
 
-private val Neon = Color.rgb(30, 139, 255)
+private val Metal = Color.rgb(184, 190, 200)
 
 /** Latar bersudut potong dengan garis neon, ciri panel RSJETTT. */
 class NeonShape(
@@ -28,7 +28,7 @@ class NeonShape(
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = line
-        color = Neon
+        color = Metal
     }
 
     override fun draw(canvas: Canvas) {
@@ -59,7 +59,7 @@ class NeonShape(
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** Ikon garis di dalam lingkaran; menyala biru saat aktif. */
+/** Ikon garis di dalam lingkaran; menyala perak saat aktif. */
 class TileIcon(context: Context, pathData: String, private val active: Boolean) : View(context) {
     private val source = PathParser().parsePathString(pathData).toPath().asAndroidPath()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -67,11 +67,11 @@ class TileIcon(context: Context, pathData: String, private val active: Boolean) 
     override fun onDraw(canvas: Canvas) {
         val c = width / 2f
         paint.style = Paint.Style.FILL
-        paint.color = if (active) Neon else Color.argb(150, 0, 0, 0)
+        paint.color = if (active) Metal else Color.argb(150, 0, 0, 0)
         canvas.drawCircle(c, c, c - 2, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = width * 0.035f
-        paint.color = if (active) Color.WHITE else Color.argb(120, 120, 180, 255)
+        paint.color = if (active) Color.WHITE else Color.argb(120, 200, 205, 215)
         canvas.drawCircle(c, c, c - 2, paint)
 
         val scale = width * 0.55f / 24f
@@ -80,7 +80,7 @@ class TileIcon(context: Context, pathData: String, private val active: Boolean) 
             postTranslate(c - 12 * scale, c - 12 * scale)
         }
         val icon = Path(source).apply { transform(matrix) }
-        paint.color = Color.WHITE
+        paint.color = if (active) Color.BLACK else Color.WHITE
         paint.strokeWidth = 1.7f * scale
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
@@ -104,7 +104,7 @@ class GaugeView(context: Context) : View(context) {
         val lit = (fraction * count + 0.5f).toInt()
         repeat(count) { i ->
             val y = height - (i + 1) * step
-            paint.color = if (i < lit) Neon else Color.argb(50, 255, 255, 255)
+            paint.color = if (i < lit) Metal else Color.argb(50, 255, 255, 255)
             val path = Path().apply {
                 moveTo(0f, y + step * 0.35f)
                 lineTo(width.toFloat(), y)

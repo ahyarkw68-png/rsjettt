@@ -43,4 +43,7 @@ Keduanya diambil dari Maven Central (source tidak disalin). Cloudy masih alpha d
 - Durasi sesi dihitung dari jam perangkat (START sampai STOP); sesi tidak berhenti otomatis saat game ditutup.
 - Izin: `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, serta untuk panel dalam game: overlay, ubah setelan sistem,
   akses Jangan Ganggu, dan foreground service.
+- Izin `INTERNET` hanya untuk ping (sambungan TCP ke 1.1.1.1), bukan ping server game.
+- FPS game, pemakaian CPU/GPU, dan bypass charging: Not Supported.
+- Heat Alert dan Screen Cooling hanya bekerja selama panel dalam game aktif.
 - Boost, akselerasi sentuh, dan kalibrasi gyro ditampilkan tidak tersedia. Screenshot dan rekam layar belum dibuat.

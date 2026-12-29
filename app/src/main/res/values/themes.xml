@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="navy">#050A18</color>
+    <color name="navy">#08080A</color>
     <style name="Theme.Rsjettt" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/navy</item>
         <item name="android:windowSplashScreenBackground">@color/navy</item>

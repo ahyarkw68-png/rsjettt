@@ -36,7 +36,7 @@ import space.rsjettt.control.ui.theme.NavyLight
 /** Sumber latar yang dibaca panel kaca. */
 val LocalSky = staticCompositionLocalOf<Sky?> { null }
 
-/** Latar gradasi dengan cahaya biru; bergerak hanya bila animasi ambient aktif. */
+/** Latar gradasi dengan cahaya metalik; bergerak hanya bila animasi ambient aktif. */
 @Composable
 fun SpaceBackground(modifier: Modifier) {
     val effects = LocalEffects.current
@@ -59,8 +59,8 @@ fun SpaceBackground(modifier: Modifier) {
             center = center,
         )
         val d = drift.value
-        orb(Offset(size.width * (0.1f + 0.25f * d), size.height * 0.15f), size.minDimension * 0.7f, 0.42f)
-        orb(Offset(size.width * (0.95f - 0.2f * d), size.height * (0.55f + 0.15f * d)), size.minDimension * 0.6f, 0.30f)
+        orb(Offset(size.width * (0.1f + 0.25f * d), size.height * 0.15f), size.minDimension * 0.7f, 0.18f)
+        orb(Offset(size.width * (0.95f - 0.2f * d), size.height * (0.55f + 0.15f * d)), size.minDimension * 0.6f, 0.12f)
     }
 }
 

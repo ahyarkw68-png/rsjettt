@@ -36,6 +36,8 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
+import java.util.concurrent.Executors
+import android.content.SharedPreferences
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
@@ -43,6 +45,8 @@ import kotlin.math.roundToInt
 import space.rsjettt.control.R
 import space.rsjettt.control.data.DeviceMonitor
 import space.rsjettt.control.data.formatBytes
+import space.rsjettt.control.data.DeviceSnapshot
+import space.rsjettt.control.data.GameMonitor
 
 /**
  * Panel dalam game: geser tab di tepi kiri ke kanan.
@@ -64,19 +68,124 @@ class OverlayService : Service() {
     private var panel: View? = null
     private var hud: TextView? = null
     private var stats: TextView? = null
+    private val network = Executors.newSingleThreadExecutor()
+    private lateinit var prefs: SharedPreferences
+    @Volatile private var pingMs: Int? = null
+    @Volatile private var pinging = false
+    private var hot = false
+    private val rows = mutableMapOf<String, Pair<TextView, SparklineView?>>()
+    private val series = mutableMapOf<String, ArrayDeque<Float>>()
 
     private val ticker = object : Runnable {
         override fun run() {
             val s = monitor.read()
             val temp = s.battery.temperatureC?.let { "$it °C" } ?: "—"
-            val line = "RAM ${(s.ram.fraction * 100).toInt()}%  •  Baterai ${s.battery.percent ?: "—"}%  •  $temp"
-            val speed = s.network.rxPerSecond?.let { "${formatBytes(it)}/s" } ?: "—"
+            // Ping hanya dikirim saat angkanya terlihat, agar hemat baterai dan data.
+            if (panel != null || hud != null) measurePing()
+            checkHeat(s.battery.temperatureC)
             stats?.text = "${clock.format(Date())}  •  ${s.battery.percent ?: "—"}%  •  $temp"
             tempGauge?.fraction = (s.battery.temperatureC ?: 0f) / 60f
             ramGauge?.fraction = s.ram.fraction
-            hud?.text = "$line  •  ↓ $speed"
-            handler.postDelayed(this, 2_000)
+            hud?.text = "Ping ${pingMs?.let { "$it ms" } ?: "—"}  •  RAM ${(s.ram.fraction * 100).toInt()}%  •  " +
+                "${s.battery.percent ?: "—"}%  •  $temp"
+            updateMonitor(s)
+            // Saat hanya tab yang tampil, cukup periksa suhu tiap 10 detik.
+            handler.postDelayed(this, if (panel != null || hud != null) 2_000 else 10_000)
         }
+    }
+
+    private fun measurePing() {
+        if (pinging) return
+        pinging = true
+        network.execute {
+            pingMs = GameMonitor.ping()
+            pinging = false
+        }
+    }
+
+    private fun refreshNow() {
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
+    }
+
+    private fun record(name: String, value: Float?) {
+        if (value == null) return
+        val list = series.getOrPut(name) { ArrayDeque() }
+        list.addLast(value)
+        while (list.size > 30) list.removeFirst()
+    }
+
+    private fun updateMonitor(s: DeviceSnapshot) {
+        val ping = pingMs
+        val ram = s.ram.fraction * 100
+        record("Ping", ping?.toFloat())
+        record("RAM", ram)
+        record("Suhu", s.battery.temperatureC)
+        if (rows.isEmpty()) return
+        fun set(name: String, value: String, scale: Float = 100f) {
+            val (label, graph) = rows[name] ?: return
+            label.text = "$name  $value"
+            graph?.show(series[name].orEmpty().toList(), scale)
+        }
+        val speed = s.network.rxPerSecond?.let { "${formatBytes(it)}/s" } ?: "—"
+        val mhz = GameMonitor.cpuMhz()?.let { "$it MHz • " } ?: ""
+        val current = GameMonitor.batteryMilliAmps(this)?.let { " • ± $it mA" } ?: ""
+        set("FPS", "Not Supported")
+        set("Ping", ping?.let { "$it ms (server publik)" } ?: "—", 300f)
+        set("CPU", "${mhz}pemakaian: Not Supported")
+        set("GPU", "Not Supported")
+        set("RAM", "${ram.toInt()}% • ${formatBytes(s.ram.used)}")
+        set("Suhu", s.battery.temperatureC?.let { "$it °C (baterai)" } ?: "Not Supported", 60f)
+        set("Baterai", "${s.battery.percent ?: "—"}% • ${s.battery.status}$current")
+        set("Jaringan", "${s.network.type} • ↓ $speed")
+    }
+
+    private fun monitorPanel() = LinearLayout(ui).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, dp(6), 0, dp(6))
+        rows.clear()
+        listOf("FPS", "Ping", "CPU", "GPU", "RAM", "Suhu", "Baterai", "Jaringan").forEach { name ->
+            val row = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
+            val label = text("$name  …", 10f)
+            label.setPadding(0, dp(2), dp(8), dp(2))
+            row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+            val graph = if (name in listOf("Ping", "RAM", "Suhu")) SparklineView(ui) else null
+            graph?.let { row.addView(it, LinearLayout.LayoutParams(dp(80), dp(20))) }
+            rows[name] = label to graph
+            addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
+    /** Peringatan panas, dengan jeda 40–43 °C agar tidak berulang-ulang. */
+    private fun checkHeat(temperature: Float?) {
+        val severe = GameMonitor.thermalSevere(this)
+        val value = temperature ?: 0f
+        if (!hot && (value >= 43f || severe)) {
+            hot = true
+            if (prefs.getBoolean(KEY_ALERT, true)) {
+                toast("HP terlalu panas. Istirahat sebentar, lepas casing, dan hindari bermain sambil mengisi daya.")
+            }
+        } else if (hot && value <= 40f && !severe) {
+            hot = false
+        }
+        if (hot && prefs.getBoolean(KEY_COOLING, false)) cool() else restoreBrightness()
+    }
+
+    /** Meredupkan layar selama panas, lalu mengembalikan setelan semula. */
+    private fun cool() {
+        if (prefs.contains(KEY_SAVED) || !Settings.System.canWrite(this)) return
+        val level = readSetting(Settings.System.SCREEN_BRIGHTNESS, 128)
+        val mode = readSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, 0)
+        prefs.edit().putInt(KEY_SAVED, level).putInt(KEY_SAVED_MODE, mode).apply()
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS, minOf(level, 70))
+    }
+
+    private fun restoreBrightness() {
+        if (!prefs.contains(KEY_SAVED) || !Settings.System.canWrite(this)) return
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS, prefs.getInt(KEY_SAVED, 128))
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, prefs.getInt(KEY_SAVED_MODE, 0))
+        prefs.edit().remove(KEY_SAVED).remove(KEY_SAVED_MODE).apply()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -87,6 +196,7 @@ class OverlayService : Service() {
         ui = createDisplayContext(display).createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
         windows = ui.getSystemService(WindowManager::class.java)
         monitor = DeviceMonitor(this)
+        prefs = getSharedPreferences("overlay", Context.MODE_PRIVATE)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -123,6 +233,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        network.shutdownNow()
+        restoreBrightness()
         listOfNotNull(handle, panel, hud).forEach { windows.removeView(it) }
         handle = null
         panel = null
@@ -140,7 +252,7 @@ class OverlayService : Service() {
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_session)
             .setContentTitle("Panel dalam game aktif")
-            .setContentText("Geser tab biru di tepi kiri ke kanan")
+            .setContentText("Geser tab perak di tepi kiri ke kanan")
             .addAction(Notification.Action.Builder(null, "Matikan", stop).build())
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
@@ -182,9 +294,9 @@ class OverlayService : Service() {
                 text = "›"
                 textSize = 18f
                 gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                setTextColor(Color.BLACK)
                 background = GradientDrawable().apply {
-                    setColor(BLUE)
+                    setColor(METAL)
                     setStroke(dp(1), Color.WHITE)
                     val r = dp(14).toFloat()
                     cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
@@ -231,6 +343,7 @@ class OverlayService : Service() {
         panel?.let { windows.removeView(it) }
         panel = null
         stats = null
+        rows.clear()
         tempGauge = null
         ramGauge = null
         handle?.visibility = View.VISIBLE
@@ -251,7 +364,7 @@ class OverlayService : Service() {
             text("GS-MODE", 12f).apply {
                 gravity = Gravity.CENTER
                 letterSpacing = 0.2f
-                background = NeonShape(dp(10).toFloat(), BLUE, Color.rgb(8, 70, 160), dp(1).toFloat())
+                background = NeonShape(dp(10).toFloat(), Color.rgb(100, 104, 112), Color.rgb(45, 48, 54), dp(1).toFloat())
                 setPadding(dp(34), dp(3), dp(34), dp(3))
             },
             LinearLayout.LayoutParams(-2, -2),
@@ -279,6 +392,7 @@ class OverlayService : Service() {
             body.addView(left, LinearLayout.LayoutParams(-2, -2))
             body.addView(right, LinearLayout.LayoutParams(-2, -2))
         }
+        body.addView(monitorPanel(), LinearLayout.LayoutParams(-1, -2))
         addSliders(body, wide)
 
         val footer = LinearLayout(ui).apply { gravity = Gravity.CENTER }
@@ -294,7 +408,7 @@ class OverlayService : Service() {
 
         val card = ScrollView(ui).apply {
             background = NeonShape(
-                dp(28).toFloat(), Color.argb(238, 8, 24, 58), Color.argb(238, 2, 6, 18), dp(2).toFloat(),
+                dp(28).toFloat(), Color.argb(238, 34, 36, 40), Color.argb(238, 6, 6, 8), dp(2).toFloat(),
             )
             isClickable = true
             isVerticalScrollBarEnabled = false
@@ -329,7 +443,7 @@ class OverlayService : Service() {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
             setPadding(0, 0, 0, 0)
         })
-        addView(text("space", 9f, BLUE).apply {
+        addView(text("space", 9f, METAL).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.4f
             setPadding(0, 0, 0, 0)
@@ -342,7 +456,7 @@ class OverlayService : Service() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
         addView(view, LinearLayout.LayoutParams(dp(24), dp(70)))
-        addView(text(label, 9f, BLUE).apply { gravity = Gravity.CENTER })
+        addView(text(label, 9f, METAL).apply { gravity = Gravity.CENTER })
     }
 
     private fun text(value: String, size: Float, color: Int = Color.WHITE) = TextView(ui).apply {
@@ -406,6 +520,30 @@ class OverlayService : Service() {
             applyWindowOptions()
             toast(if (highRefresh) "Meminta refresh rate tertinggi. HP atau game bisa menolaknya." else "Refresh rate kembali normal")
         }
+        val blocked = notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALARMS
+        tile(left, "Blokir Notif", ICON_BLOCK, blocked) {
+            if (notifications.isNotificationPolicyAccessGranted) {
+                notifications.setInterruptionFilter(
+                    if (blocked) NotificationManager.INTERRUPTION_FILTER_ALL
+                    else NotificationManager.INTERRUPTION_FILTER_ALARMS,
+                )
+            } else {
+                toast("Izin belum aktif. Aktifkan di aplikasi rsjettt space sebelum main.")
+            }
+        }
+
+        val alert = prefs.getBoolean(KEY_ALERT, true)
+        tile(right, "Heat Alert", ICON_HEAT, alert) { prefs.edit().putBoolean(KEY_ALERT, !alert).apply() }
+        val cooling = prefs.getBoolean(KEY_COOLING, false)
+        tile(right, "Screen Cooling", ICON_SNOW, cooling) {
+            if (!cooling && !Settings.System.canWrite(this)) {
+                toast("Izin kecerahan belum aktif. Aktifkan di aplikasi rsjettt space.")
+            } else {
+                prefs.edit().putBoolean(KEY_COOLING, !cooling).apply()
+                refreshNow()
+            }
+        }
+
         tile(right, "Layar Nyala", ICON_AWAKE, keepAwake) {
             keepAwake = !keepAwake
             applyWindowOptions()
@@ -432,12 +570,12 @@ class OverlayService : Service() {
         }
         fun slider(label: String, max: Int, value: Int, onChange: (Int) -> Unit) {
             val row = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
-            row.addView(text(label, 10f, BLUE))
+            row.addView(text(label, 10f, METAL))
             row.addView(
                 SeekBar(ui).apply {
                     this.max = max
                     progress = value
-                    progressTintList = ColorStateList.valueOf(BLUE)
+                    progressTintList = ColorStateList.valueOf(METAL)
                     thumbTintList = ColorStateList.valueOf(Color.WHITE)
                     setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -491,13 +629,21 @@ class OverlayService : Service() {
         }
         windows.addView(view, params(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, touchable = false))
         hud = view
+        refreshNow()
     }
 
     companion object {
         private const val ACTION_STOP = "space.rsjettt.control.STOP_OVERLAY"
         private const val CHANNEL = "overlay"
         private const val ID = 2
-        private val BLUE = Color.rgb(30, 139, 255)
+        private const val KEY_ALERT = "heat_alert"
+        private const val KEY_COOLING = "screen_cooling"
+        private const val KEY_SAVED = "saved_brightness"
+        private const val KEY_SAVED_MODE = "saved_mode"
+        private const val ICON_BLOCK = "M12 3a9 9 0 1 0 0.01 0z M5.6 5.6l12.8 12.8"
+        private const val ICON_HEAT = "M12 3l10 18H2z M12 10v5 M12 18h.01"
+        private const val ICON_SNOW = "M12 2v20 M3.5 7l17 10 M20.5 7l-17 10"
+        private val METAL = Color.rgb(184, 190, 200)
         private val DANGER = Color.rgb(255, 92, 122)
 
         private const val ICON_INFO = "M12 3a9 9 0 1 0 0.01 0z M12 11v6 M12 7.5h.01"
