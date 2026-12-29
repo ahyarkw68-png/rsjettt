@@ -41,4 +41,6 @@ Keduanya diambil dari Maven Central (source tidak disalin). Cloudy masih alpha d
 - Suhu yang ditampilkan adalah suhu **baterai**; suhu CPU tidak tersedia untuk aplikasi biasa.
 - Data jaringan adalah lalu lintas seluruh perangkat, bukan ping game.
 - Durasi sesi dihitung dari jam perangkat (START sampai STOP); sesi tidak berhenti otomatis saat game ditutup.
-- Izin: `ACCESS_NETWORK_STATE` dan `POST_NOTIFICATIONS` (diminta hanya saat notifikasi dinyalakan).
+- Izin: `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, serta untuk panel dalam game: overlay, ubah setelan sistem,
+  akses Jangan Ganggu, dan foreground service.
+- Boost, akselerasi sentuh, dan kalibrasi gyro ditampilkan tidak tersedia. Screenshot dan rekam layar belum dibuat.

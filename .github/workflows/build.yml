@@ -11,6 +11,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Kunci debug disimpan di cache agar versi berikutnya bisa menimpa versi lama.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
       - run: chmod +x gradlew && ./gradlew assembleRelease
       - uses: actions/upload-artifact@v4
         with:
@@ -22,7 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk RSJETTT-SPACE.apk
-          gh release create "v1.0.1-build${{ github.run_number }}" RSJETTT-SPACE.apk \
-            --title "RSJETTT SPACE 1.0.1 (ukuran kecil)" \
+          gh release create "v1.1.0-build${{ github.run_number }}" RSJETTT-SPACE.apk \
+            --title "RSJETTT SPACE 1.1.0 (Game Library + panel dalam game)" \
             --notes "APK release (dipangkas R8), ditandatangani kunci debug. Android 12 ke atas." \
             --target "${{ github.sha }}"

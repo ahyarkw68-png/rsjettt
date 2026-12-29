@@ -23,6 +23,7 @@ import space.rsjettt.control.data.Preset
 import space.rsjettt.control.data.SessionNotifier
 import space.rsjettt.control.data.SettingsRepository
 import space.rsjettt.control.data.Visuals
+import space.rsjettt.control.overlay.OverlayService
 
 data class Sample(val ramPercent: Float, val temperatureC: Float?)
 
@@ -84,8 +85,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun startSession() = update { startSession(System.currentTimeMillis(), monitor.battery().percent ?: -1) }
     fun stopSession() {
         val record = settings.value?.has(Feature.GAMING_DASHBOARD) == true
+        OverlayService.stop(getApplication())
         update { stopSession(System.currentTimeMillis(), monitor.battery().percent ?: -1, record) }
     }
+    fun addGame(name: String) = update { addGame(name) }
+    fun removeGame(name: String) = update { removeGame(name) }
     fun clearHistory() = update { clearHistory() }
-    fun resetAll() = update { resetAll() }
+    fun resetAll() {
+        OverlayService.stop(getApplication())
+        update { resetAll() }
+    }
 }

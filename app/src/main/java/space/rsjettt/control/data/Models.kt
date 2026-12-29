@@ -36,6 +36,7 @@ data class AppSettings(
     val sessionStart: Long = 0L,
     val sessionStartBattery: Int = -1,
     val history: List<Session> = emptyList(),
+    val addedGames: Set<String> = emptySet(),
 ) {
     fun has(feature: Feature) = feature in enabled
 

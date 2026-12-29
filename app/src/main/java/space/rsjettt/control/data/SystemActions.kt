@@ -14,22 +14,6 @@ import androidx.core.content.ContextCompat
 import space.rsjettt.control.MainActivity
 import space.rsjettt.control.R
 
-private val gamePackages = listOf("com.dts.freefireth", "com.dts.freefiremax")
-
-fun Context.gameLaunchIntent(): Intent? =
-    gamePackages.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
-
-/** Membuka game seperti dari launcher. Tidak menyentuh file atau proses game. */
-fun Context.launchGame(): Boolean {
-    val intent = gameLaunchIntent() ?: return false
-    return try {
-        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
-}
-
 fun Context.openNotificationSettings() {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)

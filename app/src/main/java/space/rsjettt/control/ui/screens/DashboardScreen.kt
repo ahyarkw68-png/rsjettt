@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -23,8 +22,6 @@ import space.rsjettt.control.data.AppSettings
 import space.rsjettt.control.data.Feature
 import space.rsjettt.control.data.formatBytes
 import space.rsjettt.control.data.formatDuration
-import space.rsjettt.control.data.gameLaunchIntent
-import space.rsjettt.control.data.launchGame
 import space.rsjettt.control.ui.DeviceState
 import space.rsjettt.control.ui.MainViewModel
 import space.rsjettt.control.ui.components.GlassPanel
@@ -40,8 +37,6 @@ import space.rsjettt.control.ui.theme.Success
 
 @Composable
 fun DashboardScreen(vm: MainViewModel, settings: AppSettings, device: DeviceState, onGraphics: () -> Unit) {
-    val context = LocalContext.current
-    val gameInstalled = remember { context.gameLaunchIntent() != null }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(settings.sessionStart) {
         while (settings.sessionActive) {
@@ -72,18 +67,11 @@ fun DashboardScreen(vm: MainViewModel, settings: AppSettings, device: DeviceStat
                         "START memulai pencatatan sesi. Aplikasi tidak mengubah game.",
                         color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center,
                     )
-                    if (gameInstalled) {
-                        FormaButton(onClick = {
-                            vm.startSession()
-                            context.launchGame()
-                        }) { Text("Mulai sesi & buka Free Fire") }
-                    } else {
-                        Text("Free Fire tidak terdeteksi di perangkat ini.", color = Muted, fontSize = 12.sp)
-                    }
                 }
             }
         },
         second = {
+            GameLibrary(vm, settings)
             val s = device.now
             if (s == null) {
                 GlassPanel { Text("Membaca data perangkat…") }

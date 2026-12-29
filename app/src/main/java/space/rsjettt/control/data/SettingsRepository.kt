@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +35,7 @@ class SettingsRepository(private val context: Context) {
         val sessionStart = longPreferencesKey("session_start")
         val sessionBattery = intPreferencesKey("session_battery")
         val history = stringPreferencesKey("history")
+        val games = stringSetPreferencesKey("games")
         fun feature(f: Feature) = booleanPreferencesKey("feature_${f.name}")
     }
 
@@ -57,6 +59,7 @@ class SettingsRepository(private val context: Context) {
             sessionStart = p[Keys.sessionStart] ?: 0L,
             sessionStartBattery = p[Keys.sessionBattery] ?: -1,
             history = Session.decodeAll(p[Keys.history].orEmpty()),
+            addedGames = p[Keys.games].orEmpty(),
         )
     }
 
@@ -101,6 +104,10 @@ class SettingsRepository(private val context: Context) {
         it.remove(Keys.sessionStart)
         it.remove(Keys.sessionBattery)
     }
+
+    suspend fun addGame(name: String) = edit { it[Keys.games] = it[Keys.games].orEmpty() + name }
+
+    suspend fun removeGame(name: String) = edit { it[Keys.games] = it[Keys.games].orEmpty() - name }
 
     suspend fun clearHistory() = edit { it.remove(Keys.history) }
 
