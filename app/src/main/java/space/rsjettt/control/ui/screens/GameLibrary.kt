@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -66,7 +68,10 @@ private fun GameRow(game: Game, action: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(image, null, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)))
+        Image(
+            image, null, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)),
+            colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+        )
         Text(game.name, Modifier.weight(1f), maxLines = 2, fontWeight = FontWeight.Bold)
         Text(
             action,
