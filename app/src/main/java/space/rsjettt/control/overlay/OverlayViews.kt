@@ -87,32 +87,3 @@ class TileIcon(context: Context, pathData: String, private val active: Boolean) 
         canvas.drawPath(icon, paint)
     }
 }
-
-/** Meter bertingkat miring di sisi panel. */
-class GaugeView(context: Context) : View(context) {
-    var fraction = 0f
-        set(value) {
-            field = value.coerceIn(0f, 1f)
-            invalidate()
-        }
-
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    override fun onDraw(canvas: Canvas) {
-        val count = 8
-        val step = height / count.toFloat()
-        val lit = (fraction * count + 0.5f).toInt()
-        repeat(count) { i ->
-            val y = height - (i + 1) * step
-            paint.color = if (i < lit) Metal else Color.argb(50, 255, 255, 255)
-            val path = Path().apply {
-                moveTo(0f, y + step * 0.35f)
-                lineTo(width.toFloat(), y)
-                lineTo(width.toFloat(), y + step * 0.55f)
-                lineTo(0f, y + step * 0.9f)
-                close()
-            }
-            canvas.drawPath(path, paint)
-        }
-    }
-}

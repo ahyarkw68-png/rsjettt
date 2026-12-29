@@ -29,7 +29,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -59,8 +58,6 @@ class OverlayService : Service() {
     private var handleY = -1
     private var highRefresh = false
     private var keepAwake = false
-    private var tempGauge: GaugeView? = null
-    private var ramGauge: GaugeView? = null
     private lateinit var monitor: DeviceMonitor
     private val handler = Handler(Looper.getMainLooper())
     private val clock = SimpleDateFormat("HH:mm", Locale.US)
@@ -84,8 +81,6 @@ class OverlayService : Service() {
             if (panel != null || hud != null) measurePing()
             checkHeat(s.battery.temperatureC)
             stats?.text = "${clock.format(Date())}  •  ${s.battery.percent ?: "—"}%  •  $temp"
-            tempGauge?.fraction = (s.battery.temperatureC ?: 0f) / 60f
-            ramGauge?.fraction = s.ram.fraction
             hud?.text = "Ping ${pingMs?.let { "$it ms" } ?: "—"}  •  RAM ${(s.ram.fraction * 100).toInt()}%  •  " +
                 "${s.battery.percent ?: "—"}%  •  $temp"
             updateMonitor(s)
@@ -128,31 +123,39 @@ class OverlayService : Service() {
             graph?.show(series[name].orEmpty().toList(), scale)
         }
         val speed = s.network.rxPerSecond?.let { "${formatBytes(it)}/s" } ?: "—"
-        val mhz = GameMonitor.cpuMhz()?.let { "$it MHz • " } ?: ""
-        val current = GameMonitor.batteryMilliAmps(this)?.let { " • ± $it mA" } ?: ""
+        val mhz = GameMonitor.cpuMhz()?.let { "$it MHz" } ?: "Not Supported"
+        val current = GameMonitor.batteryMilliAmps(this)?.let { " • $it mA" } ?: ""
         set("FPS", "Not Supported")
-        set("Ping", ping?.let { "$it ms (server publik)" } ?: "—", 300f)
-        set("CPU", "${mhz}pemakaian: Not Supported")
+        set("Ping", ping?.let { "$it ms*" } ?: "—", 300f)
+        set("CPU", mhz)
         set("GPU", "Not Supported")
-        set("RAM", "${ram.toInt()}% • ${formatBytes(s.ram.used)}")
-        set("Suhu", s.battery.temperatureC?.let { "$it °C (baterai)" } ?: "Not Supported", 60f)
-        set("Baterai", "${s.battery.percent ?: "—"}% • ${s.battery.status}$current")
-        set("Jaringan", "${s.network.type} • ↓ $speed")
+        set("RAM", "${ram.toInt()}%")
+        set("Suhu", s.battery.temperatureC?.let { "$it °C" } ?: "Not Supported", 60f)
+        set("Baterai", "${s.battery.percent ?: "—"}%$current")
+        set("Jaringan", "↓ $speed")
     }
 
     private fun monitorPanel() = LinearLayout(ui).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(0, dp(6), 0, dp(6))
+        setPadding(0, dp(4), 0, dp(2))
         rows.clear()
-        listOf("FPS", "Ping", "CPU", "GPU", "RAM", "Suhu", "Baterai", "Jaringan").forEach { name ->
-            val row = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
-            val label = text("$name  …", 10f)
-            label.setPadding(0, dp(2), dp(8), dp(2))
-            row.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
-            val graph = if (name in listOf("Ping", "RAM", "Suhu")) SparklineView(ui) else null
-            graph?.let { row.addView(it, LinearLayout.LayoutParams(dp(80), dp(20))) }
-            rows[name] = label to graph
-            addView(row, LinearLayout.LayoutParams(-1, -2))
+        listOf("FPS", "GPU", "Ping", "CPU", "RAM", "Suhu", "Baterai", "Jaringan").chunked(2).forEach { pair ->
+            val line = LinearLayout(ui)
+            pair.forEach { name ->
+                val cell = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
+                val label = text("$name  …", 9f).apply {
+                    setPadding(0, dp(2), dp(4), dp(2))
+                    maxLines = 1
+                }
+                cell.addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+                val graph = if (name in listOf("Ping", "RAM", "Suhu")) SparklineView(ui) else null
+                graph?.let {
+                    cell.addView(it, LinearLayout.LayoutParams(dp(36), dp(14)).apply { marginEnd = dp(6) })
+                }
+                rows[name] = label to graph
+                line.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            addView(line, LinearLayout.LayoutParams(-1, -2))
         }
     }
 
@@ -344,8 +347,6 @@ class OverlayService : Service() {
         panel = null
         stats = null
         rows.clear()
-        tempGauge = null
-        ramGauge = null
         handle?.visibility = View.VISIBLE
     }
 
@@ -353,110 +354,64 @@ class OverlayService : Service() {
         if (panel != null) return
         handle?.visibility = View.INVISIBLE
         val screen = windows.currentWindowMetrics.bounds
-        val wide = screen.width() > screen.height()
 
+        // Panel ringkas di sisi kiri, agar bagian tengah layar game tetap terlihat.
         val body = LinearLayout(ui).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setPadding(dp(10), dp(6), dp(10), dp(4))
         }
-        body.addView(
-            text("GS-MODE", 12f).apply {
-                gravity = Gravity.CENTER
-                letterSpacing = 0.2f
-                background = NeonShape(dp(10).toFloat(), Color.rgb(100, 104, 112), Color.rgb(45, 48, 54), dp(1).toFloat())
-                setPadding(dp(34), dp(3), dp(34), dp(3))
+        val header = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(
+            text("rsjettt space", 11f).apply {
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
+                setPadding(0, 0, 0, 0)
             },
-            LinearLayout.LayoutParams(-2, -2),
+            LinearLayout.LayoutParams(0, -2, 1f),
         )
+        stats = text("Membaca…", 9f, Color.LTGRAY).apply { setPadding(0, 0, 0, 0) }
+        header.addView(stats)
+        body.addView(header, LinearLayout.LayoutParams(-1, -2))
 
-        tempGauge = GaugeView(ui)
-        ramGauge = GaugeView(ui)
-        val left = LinearLayout(ui)
-        val right = LinearLayout(ui)
-        fillTiles(left, right)
-
-        val main = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
-        if (wide) {
-            main.addView(gauge(tempGauge!!, "SUHU"))
-            main.addView(left)
-            main.addView(emblem(), LinearLayout.LayoutParams(dp(150), -2))
-            main.addView(right)
-            main.addView(gauge(ramGauge!!, "RAM"))
-            body.addView(main, LinearLayout.LayoutParams(-2, -2))
-        } else {
-            main.addView(gauge(tempGauge!!, "SUHU"))
-            main.addView(emblem(), LinearLayout.LayoutParams(dp(170), -2))
-            main.addView(gauge(ramGauge!!, "RAM"))
-            body.addView(main, LinearLayout.LayoutParams(-2, -2))
-            body.addView(left, LinearLayout.LayoutParams(-2, -2))
-            body.addView(right, LinearLayout.LayoutParams(-2, -2))
-        }
+        val first = LinearLayout(ui)
+        val second = LinearLayout(ui)
+        fillTiles(first, second)
+        body.addView(first, LinearLayout.LayoutParams(-2, -2))
+        body.addView(second, LinearLayout.LayoutParams(-2, -2))
         body.addView(monitorPanel(), LinearLayout.LayoutParams(-1, -2))
-        addSliders(body, wide)
+        addSliders(body)
 
         val footer = LinearLayout(ui).apply { gravity = Gravity.CENTER }
-        footer.addView(text("▾  Tutup", 12f).apply {
-            setPadding(dp(20), dp(6), dp(20), dp(6))
+        footer.addView(text("◂  Tutup", 11f).apply {
+            setPadding(dp(20), dp(4), dp(20), dp(4))
             setOnClickListener { closePanel() }
         })
-        footer.addView(text("⏻  Matikan", 12f, DANGER).apply {
-            setPadding(dp(20), dp(6), dp(20), dp(6))
+        footer.addView(text("⏻  Matikan", 11f, DANGER).apply {
+            setPadding(dp(20), dp(4), dp(20), dp(4))
             setOnClickListener { stopSelf() }
         })
-        body.addView(footer, LinearLayout.LayoutParams(-2, -2))
+        body.addView(footer, LinearLayout.LayoutParams(-1, -2))
 
         val card = ScrollView(ui).apply {
             background = NeonShape(
-                dp(28).toFloat(), Color.argb(238, 34, 36, 40), Color.argb(238, 6, 6, 8), dp(2).toFloat(),
+                dp(16).toFloat(), Color.argb(205, 34, 36, 40), Color.argb(205, 6, 6, 8), dp(1).toFloat(),
             )
             isClickable = true
             isVerticalScrollBarEnabled = false
             addView(body)
         }
-        val width = minOf(screen.width() - dp(16), dp(if (wide) 640 else 340))
+        val width = minOf(screen.width() - dp(16), dp(300))
         val scrim = FrameLayout(ui).apply {
-            val place = FrameLayout.LayoutParams(width, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-            place.bottomMargin = dp(8)
+            val place = FrameLayout.LayoutParams(width, -2, Gravity.LEFT or Gravity.CENTER_VERTICAL)
+            place.setMargins(dp(8), dp(8), dp(8), dp(8))
             addView(card, place)
             setOnClickListener { closePanel() }
         }
         windows.addView(scrim, params(-1, -1, Gravity.TOP or Gravity.LEFT))
         panel = scrim
-        card.translationX = -screen.width().toFloat()
-        card.animate().translationX(0f).setDuration(220).start()
+        card.translationX = -(width + dp(8)).toFloat()
+        card.animate().translationX(0f).setDuration(180).start()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
-    }
-
-    /** Lambang tengah: segi enam RSJETTT, jam, baterai, dan suhu. */
-    private fun emblem() = LinearLayout(ui).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        addView(
-            ImageView(ui).apply { setImageResource(R.drawable.logo) },
-            LinearLayout.LayoutParams(dp(60), dp(60)),
-        )
-        addView(text("rsjettt", 18f).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.18f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
-            setPadding(0, 0, 0, 0)
-        })
-        addView(text("space", 9f, METAL).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = 0.4f
-            setPadding(0, 0, 0, 0)
-        })
-        stats = text("Membaca…", 9f, Color.LTGRAY).apply { gravity = Gravity.CENTER }
-        addView(stats)
-    }
-
-    private fun gauge(view: GaugeView, label: String) = LinearLayout(ui).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        addView(view, LinearLayout.LayoutParams(dp(24), dp(70)))
-        addView(text(label, 9f, METAL).apply { gravity = Gravity.CENTER })
     }
 
     private fun text(value: String, size: Float, color: Int = Color.WHITE) = TextView(ui).apply {
@@ -473,19 +428,19 @@ class OverlayService : Service() {
             val cell = LinearLayout(ui).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(6), 0, dp(2))
+                setPadding(0, dp(4), 0, 0)
                 setOnClickListener {
                     onClick()
                     if (panel != null) fillTiles(left, right)
                 }
             }
-            cell.addView(TileIcon(ui, icon, active), LinearLayout.LayoutParams(dp(42), dp(42)))
-            cell.addView(text(label, 9f).apply {
+            cell.addView(TileIcon(ui, icon, active), LinearLayout.LayoutParams(dp(32), dp(32)))
+            cell.addView(text(label, 8f).apply {
                 gravity = Gravity.CENTER
                 maxLines = 2
-                setPadding(0, dp(3), 0, 0)
+                setPadding(0, dp(2), 0, 0)
             })
-            row.addView(cell, LinearLayout.LayoutParams(dp(64), -2))
+            row.addView(cell, LinearLayout.LayoutParams(dp(56), -2))
         }
 
         tile(left, "Info Monitor", ICON_INFO, hud != null) { toggleHud() }
@@ -564,9 +519,9 @@ class OverlayService : Service() {
         windows.updateViewLayout(view, layout)
     }
 
-    private fun addSliders(body: LinearLayout, wide: Boolean) {
+    private fun addSliders(body: LinearLayout) {
         val container = LinearLayout(ui).apply {
-            orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            orientation = LinearLayout.VERTICAL
         }
         fun slider(label: String, max: Int, value: Int, onChange: (Int) -> Unit) {
             val row = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -588,10 +543,7 @@ class OverlayService : Service() {
                 },
                 LinearLayout.LayoutParams(0, -2, 1f),
             )
-            container.addView(
-                row,
-                if (wide) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2),
-            )
+            container.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
         slider("Cerah", 255, readSetting(Settings.System.SCREEN_BRIGHTNESS, 128).coerceIn(0, 255)) {
             writeSetting(Settings.System.SCREEN_BRIGHTNESS, it.coerceAtLeast(5))
