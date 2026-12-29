@@ -8,7 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,14 +31,15 @@ fun Logo() {
 /** Tombol utama: pil putih penuh; menjadi garis tepi saat sesi aktif. */
 @Composable
 fun StartButton(active: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CutCornerShape(topStart = 14.dp, bottomEnd = 14.dp)
+    val accent = MaterialTheme.colorScheme.primary
     Box(
         Modifier
             .fillMaxWidth()
             .height(56.dp)
             .clip(shape)
-            .background(if (active) Color.Transparent else Color.White)
-            .border(1.5.dp, Color.White, shape)
+            .background(if (active) Color.Transparent else accent)
+            .border(1.5.dp, accent, shape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

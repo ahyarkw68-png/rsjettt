@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import space.rsjettt.control.overlay.OverlayService
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -44,8 +48,8 @@ import space.rsjettt.control.data.Feature
 import space.rsjettt.control.ui.components.LocalSky
 import space.rsjettt.control.ui.components.SpaceBackground
 import space.rsjettt.control.ui.components.SpaceIcons
-import space.rsjettt.control.ui.screens.ControlScreen
-import space.rsjettt.control.ui.screens.DashboardScreen
+import space.rsjettt.control.ui.screens.GameScreen
+import space.rsjettt.control.ui.screens.HomeScreen
 import space.rsjettt.control.ui.screens.GraphicsScreen
 import space.rsjettt.control.ui.screens.PerformanceScreen
 import space.rsjettt.control.ui.screens.SettingsScreen
@@ -54,10 +58,10 @@ import space.rsjettt.control.ui.theme.Navy
 import space.rsjettt.control.ui.theme.SpaceTheme
 
 private enum class Page(val label: String, val icon: ImageVector, val inNavigation: Boolean = true) {
-    DASHBOARD("Home", SpaceIcons.Dashboard),
-    CONTROL("Control", SpaceIcons.Control),
-    PERFORMANCE("Performance", SpaceIcons.Performance),
-    SETTINGS("Settings", SpaceIcons.Settings),
+    HOME("Home", SpaceIcons.Dashboard),
+    GAME("Game", SpaceIcons.Game),
+    PERFORMA("Performa", SpaceIcons.Performance),
+    SETTING("Setting", SpaceIcons.Settings),
     GRAPHICS("Graphics", SpaceIcons.Graphics, inNavigation = false),
 }
 
@@ -70,8 +74,11 @@ fun RsjetttApp(vm: MainViewModel = viewModel()) {
         return
     }
     val effects = Effects(settings.visuals, settings.animationIntensity, settings.has(Feature.SMOOTH_UI))
-    var page by rememberSaveable { mutableStateOf(Page.DASHBOARD) }
-    BackHandler(enabled = page != Page.DASHBOARD) { page = Page.DASHBOARD }
+    var page by rememberSaveable { mutableStateOf(Page.HOME) }
+    BackHandler(enabled = page != Page.HOME) { page = Page.HOME }
+
+    val context = LocalContext.current
+    LaunchedEffect(settings.accent) { OverlayService.setInk(context, settings.accent.argb.toInt()) }
 
     SpaceTheme(settings, effects) {
         val sky = rememberSky()
@@ -101,17 +108,22 @@ fun RsjetttApp(vm: MainViewModel = viewModel()) {
                                 pageState.SaveableStateProvider(target.name) {
                                     // Data perangkat hanya dikumpulkan di halaman yang menampilkannya.
                                     when (target) {
-                                        Page.DASHBOARD -> {
+                                        Page.HOME -> {
                                             val device by vm.device.collectAsStateWithLifecycle()
-                                            DashboardScreen(vm, settings, device) { page = Page.GRAPHICS }
+                                            HomeScreen(
+                                                vm, settings, device,
+                                                onGames = { page = Page.GAME },
+                                                onPerforma = { page = Page.PERFORMA },
+                                                onSetting = { page = Page.SETTING },
+                                            )
                                         }
-                                        Page.CONTROL -> ControlScreen(vm, settings) { page = Page.GRAPHICS }
-                                        Page.PERFORMANCE -> {
+                                        Page.GAME -> GameScreen(vm, settings)
+                                        Page.PERFORMA -> {
                                             val device by vm.device.collectAsStateWithLifecycle()
                                             PerformanceScreen(vm, settings, device)
                                         }
-                                        Page.SETTINGS -> SettingsScreen(vm, settings)
-                                        Page.GRAPHICS -> GraphicsScreen(vm, settings) { page = Page.DASHBOARD }
+                                        Page.SETTING -> SettingsScreen(vm, settings) { page = Page.GRAPHICS }
+                                        Page.GRAPHICS -> GraphicsScreen(vm, settings) { page = Page.SETTING }
                                     }
                                 }
                             }
@@ -127,7 +139,8 @@ fun RsjetttApp(vm: MainViewModel = viewModel()) {
                                             onClick = { page = it },
                                             icon = { Icon(it.icon, it.label) },
                                             colors = NavigationRailItemDefaults.colors(
-                                                selectedIconColor = Color.Black, indicatorColor = Color.White,
+                                                selectedIconColor = Color.Black,
+                                                indicatorColor = MaterialTheme.colorScheme.primary,
                                             ),
                                         )
                                     }
@@ -147,7 +160,7 @@ fun RsjetttApp(vm: MainViewModel = viewModel()) {
                                             colors = NavigationBarItemDefaults.colors(
                                                 selectedIconColor = Color.Black,
                                                 selectedTextColor = Color.White,
-                                                indicatorColor = Color.White,
+                                                indicatorColor = MaterialTheme.colorScheme.primary,
                                             ),
                                         )
                                     }

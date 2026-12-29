@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -74,7 +74,8 @@ fun SpaceBackground(modifier: Modifier) {
 fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val visuals = LocalEffects.current.visuals
     val sky = LocalSky.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = CutCornerShape(topStart = 18.dp, bottomEnd = 18.dp)
+    val accent = MaterialTheme.colorScheme.primary
     val blurred = visuals.blur && sky != null
     val glass = if (blurred) {
         Modifier.cloudy(sky = sky!!, radius = 8 + visuals.quality / 4, shape = shape)
@@ -87,7 +88,7 @@ fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
             .clip(shape)
             .then(glass)
             .background(if (blurred) Color.White.copy(alpha = 0.06f) else NavyLight.copy(alpha = 0.82f))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(0.28f), Color.White.copy(0.04f))), shape)
+            .border(1.dp, Brush.linearGradient(listOf(accent.copy(0.75f), accent.copy(0.08f), accent.copy(0.4f))), shape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,

@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 /** Ikon garis tipis buatan sendiri, tanpa library ikon tambahan. */
 object SpaceIcons {
     val Dashboard = icon("dashboard", "M4 4h6v8H4z M14 4h6v4h-6z M14 12h6v8h-6z M4 16h6v4H4z")
+    val Game = icon("game", "M7 8h10a5 5 0 0 1 5 5v1a3 3 0 0 1-5.500 1.700L15.500 14h-7l-1 1.700A3 3 0 0 1 2 14v-1a5 5 0 0 1 5-5z M7 10v3 M5.500 11.500h3 M16 11h.01 M18 13h.01")
     val Control = icon("control", "M4 7h9 M17 7h3 M13 5h4v4h-4z M4 17h3 M11 17h9 M7 15h4v4H7z")
     val Performance = icon("performance", "M3 13h4l3-8 4 14 3-6h4")
     val Settings = icon("settings", "M12 2l8.5 5v10L12 22l-8.5-5V7z M9 12l3-3 3 3-3 3z")

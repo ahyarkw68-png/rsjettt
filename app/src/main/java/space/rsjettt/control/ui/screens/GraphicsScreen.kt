@@ -60,7 +60,7 @@ fun GraphicsScreen(vm: MainViewModel, settings: AppSettings, onBack: () -> Unit)
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(preset.label) }
                 }
-                if (!enabled) Text("Aktifkan Graphics Preference di halaman Control.", color = Danger, fontSize = 12.sp)
+                if (!enabled) Text("Aktifkan Graphics Preference di menu Setting.", color = Danger, fontSize = 12.sp)
             }
         },
         second = {

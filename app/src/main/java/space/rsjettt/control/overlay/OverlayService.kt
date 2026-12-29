@@ -277,6 +277,13 @@ class OverlayService : Service() {
         }
     }
 
+    /** Warna panel mengikuti tema aplikasi. */
+    private fun applyInk() {
+        val color = style(this).getInt(KEY_INK, Color.rgb(30, 139, 255))
+        Ink = color
+        Smoke = Color.rgb(Color.red(color) / 2, Color.green(color) / 2, Color.blue(color) / 2)
+    }
+
     private fun dp(value: Int) = (value * ui.resources.displayMetrics.density).toInt()
 
     private fun params(width: Int, height: Int, gravity: Int, touchable: Boolean = true): WindowManager.LayoutParams {
@@ -299,6 +306,7 @@ class OverlayService : Service() {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun showHandle() {
+        applyInk()
         val height = dp(110)
         val screen = windows.currentWindowMetrics.bounds
         // Sengaja di seperempat atas: bagian tengah tepi kiri sering tertutup kamera saat landscape.
@@ -311,7 +319,7 @@ class OverlayService : Service() {
                 gravity = Gravity.CENTER
                 setTextColor(Color.BLACK)
                 background = GradientDrawable().apply {
-                    setColor(INK)
+                    setColor(Ink)
                     setStroke(dp(1), Color.WHITE)
                     val r = dp(14).toFloat()
                     cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
@@ -366,6 +374,7 @@ class OverlayService : Service() {
 
     private fun openPanel() {
         if (panel != null) return
+        applyInk()
         handle?.visibility = View.INVISIBLE
         val screen = windows.currentWindowMetrics.bounds
         val landscape = screen.width() > screen.height()
@@ -388,7 +397,7 @@ class OverlayService : Service() {
             },
             LinearLayout.LayoutParams(-1, dp(24)),
         )
-        stats = text("Membaca…", 12f, INK).apply {
+        stats = text("Membaca…", 12f, Ink).apply {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, 0)
@@ -416,6 +425,10 @@ class OverlayService : Service() {
 
         val temperature = GaugeView(ui, "SUHU", mirrored = false).also { temperatureGauge = it }
         val ram = GaugeView(ui, "RAM", mirrored = true).also { ramGauge = it }
+        if (!style(this).getBoolean(KEY_GAUGES, true)) {
+            temperature.visibility = View.INVISIBLE
+            ram.visibility = View.INVISIBLE
+        }
         val wings = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
         wings.addView(temperature, LinearLayout.LayoutParams(dp(26), dp(112)))
         wings.addView(left, LinearLayout.LayoutParams(-2, -2))
@@ -434,10 +447,11 @@ class OverlayService : Service() {
         if (!landscape) body.addView(center, LinearLayout.LayoutParams(-1, -2))
         body.addView(wings, LinearLayout.LayoutParams(-1, -2))
 
+        val alpha = (style(this).getFloat(KEY_OPACITY, 0.9f) * 255).toInt()
         val card = ScrollView(ui).apply {
             background = HudShape(
                 dp(18).toFloat(), dp(14).toFloat(),
-                Color.argb(225, 24, 24, 24), Color.argb(240, 0, 0, 0), dp(1).toFloat(),
+                Color.argb(alpha, 12, 18, 34), Color.argb(alpha, 0, 0, 0), dp(1).toFloat(),
             )
             isClickable = true
             isVerticalScrollBarEnabled = false
@@ -567,12 +581,12 @@ class OverlayService : Service() {
         }
         fun slider(label: String, max: Int, value: Int, onChange: (Int) -> Unit) {
             val row = LinearLayout(ui).apply { gravity = Gravity.CENTER_VERTICAL }
-            row.addView(text(label.uppercase(Locale.US), 9f, INK))
+            row.addView(text(label.uppercase(Locale.US), 9f, Ink))
             row.addView(
                 SeekBar(ui).apply {
                     this.max = max
                     progress = value
-                    progressTintList = ColorStateList.valueOf(INK)
+                    progressTintList = ColorStateList.valueOf(Ink)
                     thumbTintList = ColorStateList.valueOf(Color.WHITE)
                     setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
@@ -613,6 +627,7 @@ class OverlayService : Service() {
 
     /** Bar tipis di atas layar. Hanya tombol + yang menerima sentuhan. */
     private fun toggleHud() {
+        applyInk()
         hud?.let {
             windows.removeView(it)
             hudButton?.let { button -> windows.removeView(button) }
@@ -648,7 +663,7 @@ class OverlayService : Service() {
             gravity = Gravity.CENTER
             includeFontPadding = false
             setPadding(0, 0, 0, 0)
-            background = rounded(INK, 6)
+            background = rounded(Ink, 6)
             contentDescription = "Buka panel"
             setOnClickListener { openPanel() }
         }
@@ -686,7 +701,6 @@ class OverlayService : Service() {
         private const val ICON_HEAT = "M12 3l10 18H2z M12 10v5 M12 18h.01"
         private const val ICON_SNOW = "M12 2v20 M3.5 7l17 10 M20.5 7l-17 10"
         private val METAL = Color.rgb(190, 190, 190)
-        private val INK = Color.WHITE
         private val DANGER = Color.rgb(170, 170, 170)
 
         private const val ICON_INFO = "M12 3a9 9 0 1 0 0.01 0z M12 11v6 M12 7.5h.01"
@@ -695,6 +709,14 @@ class OverlayService : Service() {
         private const val ICON_SUN = "M12 8a4 4 0 1 0 0.01 0z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M19 5l-1.5 1.5 M6.5 17.5L5 19"
         private const val ICON_SCREEN = "M3 5h18v12H3z M9 21h6 M12 17v4"
         private const val ICON_AWAKE = "M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0.01 0z"
+
+        const val KEY_INK = "ink"
+        const val KEY_GAUGES = "gauges"
+        const val KEY_OPACITY = "opacity"
+
+        fun style(context: Context): SharedPreferences = context.getSharedPreferences("overlay", Context.MODE_PRIVATE)
+
+        fun setInk(context: Context, color: Int) = style(context).edit().putInt(KEY_INK, color).apply()
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, OverlayService::class.java))

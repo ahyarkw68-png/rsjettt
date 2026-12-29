@@ -37,14 +37,8 @@ fun SupportPanel(device: DeviceSnapshot) {
             variant = FormaButtonVariant.Outlined,
         ) { Text("Buka Battery Saver") }
     }
-    GlassPanel {
-        PanelTitle("Dukungan fitur", SpaceIcons.Control)
-        InfoRow("FPS game", "Not Supported")
-        InfoRow("Pemakaian CPU", "Not Supported")
-        InfoRow("Pemakaian GPU", "Not Supported")
-        InfoRow("Bypass Charging", "Not Supported")
-        InfoRow("Boost performa paksa", "Not Supported")
-        InfoRow("Pintasan screenshot / rekam", "Belum tersedia")
-        Text("Untuk screenshot dan rekam layar, pakai tombol di Quick Settings HP.", color = Muted, fontSize = 11.sp)
-    }
+    Text(
+        "FPS game, pemakaian CPU/GPU, dan boost paksa tidak bisa diakses aplikasi biasa.",
+        color = Muted, fontSize = 11.sp,
+    )
 }

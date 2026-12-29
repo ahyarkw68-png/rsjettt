@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +41,7 @@ import space.rsjettt.control.ui.theme.Muted
 @Composable
 fun LaunchOverlay(gameName: String, onDone: () -> Unit) {
     val progress = remember { Animatable(0f) }
+    val accent = MaterialTheme.colorScheme.primary
     LaunchedEffect(Unit) {
         progress.animateTo(1f, tween(2_000, easing = LinearEasing))
         onDone()
@@ -56,7 +58,7 @@ fun LaunchOverlay(gameName: String, onDone: () -> Unit) {
                     val y = size.height * phase
                     val length = (30 + 20 * (i % 4)).dp.toPx() * (0.4f + p)
                     drawLine(
-                        Color.White.copy(alpha = 0.10f + 0.07f * (i % 4)),
+                        accent.copy(alpha = 0.20f + 0.15f * (i % 4)),
                         Offset(x, y),
                         Offset(x - length * 0.5f, y + length),
                         strokeWidth = (1 + i % 2).dp.toPx(),
@@ -89,7 +91,7 @@ fun LaunchOverlay(gameName: String, onDone: () -> Unit) {
                 Text(gameName, fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                 Canvas(Modifier.width(220.dp).height(4.dp)) {
                     drawRect(Color.White.copy(alpha = 0.15f))
-                    drawRect(Color.White, size = Size(size.width * progress.value, size.height))
+                    drawRect(accent, size = Size(size.width * progress.value, size.height))
                 }
                 Text("Ketuk untuk lewati", color = Muted, fontSize = 11.sp)
             }

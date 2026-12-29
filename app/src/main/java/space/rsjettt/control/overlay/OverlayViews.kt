@@ -16,8 +16,8 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
 
 private val Metal = Color.rgb(190, 190, 190)
-private val Ink = Color.WHITE
-private val Smoke = Color.rgb(120, 120, 120)
+internal var Ink = Color.rgb(30, 139, 255)
+internal var Smoke = Color.rgb(10, 60, 140)
 
 /** Garis neon: dua lapisan tembus pandang sebagai pendar, lalu garis inti. */
 private fun Canvas.neon(path: Path, paint: Paint, width: Float) {
@@ -209,7 +209,7 @@ class GaugeView(context: Context, private val label: String, private val mirrore
                 close()
             }
             paint.color = when {
-                i >= lit -> Color.argb(45, 255, 255, 255)
+                i >= lit -> (Ink and 0x00FFFFFF) or (45 shl 24)
                 else -> Ink
             }
             canvas.drawPath(segment, paint)

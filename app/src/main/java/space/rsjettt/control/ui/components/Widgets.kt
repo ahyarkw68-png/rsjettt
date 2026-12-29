@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import dev.formaui.components.switch.FormaSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -130,5 +131,27 @@ fun LineGraph(values: List<Float?>, maxValue: Float, color: Color) {
             drawing = true
         }
         drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/** Baris saklar dengan judul dan keterangan. */
+@Composable
+fun SwitchRow(title: String, note: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(note, color = Muted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        FormaSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
+
+@Composable
+fun StatTile(label: String, value: String, note: String, modifier: Modifier) {
+    GlassPanel(modifier) {
+        Text(label, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(value, fontSize = 21.sp, fontWeight = FontWeight.Black, maxLines = 1)
+        Text(note, color = Muted, fontSize = 11.sp, maxLines = 1)
     }
 }
