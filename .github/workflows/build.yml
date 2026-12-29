@@ -1,5 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,3 +16,13 @@ jobs:
         with:
           name: rsjettt-space-debug
           path: app/build/outputs/apk/debug/*.apk
+      - name: Terbitkan APK di Releases
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk RSJETTT-SPACE.apk
+          gh release create "v1.0.0-build${{ github.run_number }}" RSJETTT-SPACE.apk \
+            --title "RSJETTT SPACE 1.0.0 (uji coba)" \
+            --notes "APK debug untuk uji coba. Android 12 ke atas." \
+            --target "${{ github.sha }}"
