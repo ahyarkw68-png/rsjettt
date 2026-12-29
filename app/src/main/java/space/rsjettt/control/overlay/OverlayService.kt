@@ -66,7 +66,9 @@ class OverlayService : Service() {
     private val clock = SimpleDateFormat("HH:mm", Locale.US)
     private var handle: View? = null
     private var panel: View? = null
-    private var hud: TextView? = null
+    private var hud: View? = null
+    private var hudButton: View? = null
+    private val hudValues = mutableListOf<TextView>()
     private var stats: TextView? = null
     private var temperatureGauge: GaugeView? = null
     private var ramGauge: GaugeView? = null
@@ -87,8 +89,17 @@ class OverlayService : Service() {
             if (panel != null || hud != null) measurePing()
             checkHeat(s.battery.temperatureC)
             stats?.text = "${clock.format(Date())}  •  ${s.battery.percent ?: "—"}%  •  $temp"
-            hud?.text = "Ping ${pingMs?.let { "$it ms" } ?: "—"}  •  RAM ${(s.ram.fraction * 100).toInt()}%  •  " +
-                "${s.battery.percent ?: "—"}%  •  $temp"
+            if (hud != null) {
+                // Urutannya sama dengan HUD_ICONS.
+                listOf(
+                    "${(s.ram.fraction * 100).toInt()}%",
+                    GameMonitor.cpuMhz()?.let { "${it}M" } ?: "—",
+                    pingMs?.let { "${it}ms" } ?: "—",
+                    "${s.battery.percent ?: "—"}%",
+                    s.battery.temperatureC?.let { "${it.roundToInt()}°C" } ?: "—",
+                    clock.format(Date()),
+                ).forEachIndexed { i, value -> hudValues.getOrNull(i)?.text = value }
+            }
             updateMonitor(s)
             // Skala suhu 20–50 °C agar perubahannya terlihat.
             temperatureGauge?.show(s.battery.temperatureC?.let { (it - 20f) / 30f }, temp)
@@ -237,10 +248,11 @@ class OverlayService : Service() {
         handler.removeCallbacksAndMessages(null)
         network.shutdownNow()
         restoreBrightness()
-        listOfNotNull(handle, panel, hud).forEach { windows.removeView(it) }
+        listOfNotNull(handle, panel, hud, hudButton).forEach { windows.removeView(it) }
         handle = null
         panel = null
         hud = null
+        hudButton = null
         super.onDestroy()
     }
 
@@ -601,18 +613,57 @@ class OverlayService : Service() {
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
+    /** Bar tipis di atas layar. Hanya tombol + yang menerima sentuhan. */
     private fun toggleHud() {
         hud?.let {
             windows.removeView(it)
+            hudButton?.let { button -> windows.removeView(button) }
             hud = null
+            hudButton = null
+            hudValues.clear()
             return
         }
-        val view = text("Membaca…", 10f).apply {
-            background = rounded(Color.argb(200, 0, 0, 0), 8).apply { setStroke(dp(1), INK) }
-            setPadding(dp(8), dp(3), dp(8), dp(3))
+        val itemWidth = dp(52)
+        val buttonSize = dp(24)
+        val barWidth = itemWidth * HUD_ICONS.size + dp(8)
+        val left = ((windows.currentWindowMetrics.bounds.width() - barWidth - buttonSize) / 2).coerceAtLeast(0)
+
+        val bar = LinearLayout(ui).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), 0, dp(4), 0)
+            background = rounded(Color.argb(170, 0, 0, 0), 6)
         }
-        windows.addView(view, params(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, touchable = false))
-        hud = view
+        HUD_ICONS.forEach { path ->
+            val item = LinearLayout(ui).apply { gravity = Gravity.CENTER }
+            item.addView(LineIcon(ui, path), LinearLayout.LayoutParams(dp(12), dp(12)))
+            val value = text("…", 9f).apply {
+                typeface = Typeface.DEFAULT_BOLD
+                maxLines = 1
+                setPadding(dp(2), 0, 0, 0)
+            }
+            hudValues.add(value)
+            item.addView(value)
+            bar.addView(item, LinearLayout.LayoutParams(itemWidth, -1))
+        }
+        val button = text("+", 14f, Color.BLACK).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setPadding(0, 0, 0, 0)
+            background = rounded(INK, 6)
+            contentDescription = "Buka panel"
+            setOnClickListener { openPanel() }
+        }
+        val barPlace = params(barWidth, buttonSize, Gravity.TOP or Gravity.LEFT, touchable = false)
+        barPlace.x = left + buttonSize
+        barPlace.y = dp(2)
+        val buttonPlace = params(buttonSize, buttonSize, Gravity.TOP or Gravity.LEFT)
+        buttonPlace.x = left
+        buttonPlace.y = dp(2)
+        windows.addView(bar, barPlace)
+        windows.addView(button, buttonPlace)
+        hud = bar
+        hudButton = button
         refreshNow()
     }
 
@@ -624,6 +675,15 @@ class OverlayService : Service() {
         private const val KEY_COOLING = "screen_cooling"
         private const val KEY_SAVED = "saved_brightness"
         private const val KEY_SAVED_MODE = "saved_mode"
+        // RAM, CPU, ping, baterai, suhu, jam.
+        private val HUD_ICONS = listOf(
+            "M3 7h18v10H3z M7 17v3 M12 17v3 M17 17v3 M7 10v4 M12 10v4 M17 10v4",
+            "M7 7h10v10H7z M9 3v4 M15 3v4 M9 17v4 M15 17v4 M3 9h4 M3 15h4 M17 9h4 M17 15h4",
+            "M2 9a15 15 0 0 1 20 0 M5.5 13a10 10 0 0 1 13 0 M9 16.5a5 5 0 0 1 6 0 M12 20h.01",
+            "M8 6h8v15H8z M10 3h4v3",
+            "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z",
+            "M12 3a9 9 0 1 0 0.01 0z M12 7v5l3 2",
+        )
         private const val ICON_BLOCK = "M12 3a9 9 0 1 0 0.01 0z M5.6 5.6l12.8 12.8"
         private const val ICON_HEAT = "M12 3l10 18H2z M12 10v5 M12 18h.01"
         private const val ICON_SNOW = "M12 2v20 M3.5 7l17 10 M20.5 7l-17 10"

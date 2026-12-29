@@ -222,3 +222,21 @@ class GaugeView(context: Context, private val label: String, private val mirrore
         const val SEGMENTS = 8
     }
 }
+
+/** Ikon garis kecil tanpa latar, untuk bar info monitor. */
+class LineIcon(context: Context, pathData: String) : View(context) {
+    private val source = PathParser().parsePathString(pathData).toPath().asAndroidPath()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = Color.WHITE
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val scale = width / 24f
+        paint.strokeWidth = 2f * scale
+        val icon = Path(source).apply { transform(Matrix().apply { setScale(scale, scale) }) }
+        canvas.drawPath(icon, paint)
+    }
+}
