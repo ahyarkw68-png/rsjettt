@@ -19,11 +19,8 @@ enum class Preset(val label: String, val quality: Int, val blur: Boolean, val gl
 }
 
 enum class Accent(val label: String, val argb: Long) {
-    SILVER("Perak Metalik", 0xFFC3C9D3),
-    ELECTRIC("Biru Elektrik", 0xFF1E8BFF),
-    CYAN("Cyan", 0xFF00D4FF),
-    INDIGO("Indigo", 0xFF6C63FF),
-    ICE("Putih Es", 0xFFBFE3FF),
+    WHITE("Putih", 0xFFFFFFFF),
+    SILVER("Perak", 0xFFC3C9D3),
 }
 
 data class Visuals(val quality: Int, val blur: Boolean, val glow: Boolean, val ambient: Boolean)
@@ -32,7 +29,7 @@ data class AppSettings(
     val enabled: Set<Feature> = Feature.entries.toSet() - Feature.TOUCH_MONITOR - Feature.NOTIFICATIONS,
     val preset: Preset = Preset.BALANCED,
     val custom: Visuals = Visuals(55, blur = true, glow = true, ambient = false),
-    val accent: Accent = Accent.SILVER,
+    val accent: Accent = Accent.WHITE,
     val animationIntensity: Float = 0.7f,
     val sessionStart: Long = 0L,
     val sessionStartBattery: Int = -1,

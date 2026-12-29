@@ -11,11 +11,11 @@ import dev.formaui.core.theme.FormaTheme
 import space.rsjettt.control.data.AppSettings
 import space.rsjettt.control.data.Visuals
 
-val Navy = Color(0xFF08080A)
-val NavyLight = Color(0xFF1B1C20)
-val Muted = Color(0xFFA6ABB5)
-val Danger = Color(0xFFFF5C7A)
-val Success = Color(0xFF37E6A0)
+val Navy = Color(0xFF050505)
+val NavyLight = Color(0xFF121212)
+val Muted = Color(0xFFA3A3A3)
+val Danger = Color(0xFF9E9E9E)
+val Success = Color(0xFFFFFFFF)
 
 data class Effects(val visuals: Visuals, val intensity: Float, val smooth: Boolean)
 
@@ -28,7 +28,7 @@ fun SpaceTheme(settings: AppSettings, effects: Effects, content: @Composable () 
     val accent = Color(settings.accent.argb)
     val dark = darkColorScheme(
         primary = accent,
-        onPrimary = Color(0xFF0B0B0D),
+        onPrimary = Color.Black,
         secondary = accent,
         secondaryContainer = accent.copy(alpha = 0.22f),
         onSecondaryContainer = Color.White,
@@ -39,9 +39,9 @@ fun SpaceTheme(settings: AppSettings, effects: Effects, content: @Composable () 
         surfaceVariant = NavyLight,
         onSurfaceVariant = Muted,
         surfaceContainerHigh = NavyLight,
-        surfaceContainerHighest = Color(0xFF26282D),
-        outline = Color(0xFF6B707A),
-        outlineVariant = Color(0xFF33363D),
+        surfaceContainerHighest = Color(0xFF242424),
+        outline = Color(0xFF6B6B6B),
+        outlineVariant = Color(0xFF2E2E2E),
         error = Danger,
     )
     // Aplikasi selalu gelap; skema terang hanya pelengkap.

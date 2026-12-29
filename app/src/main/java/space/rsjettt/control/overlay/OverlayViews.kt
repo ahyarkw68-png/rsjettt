@@ -29,7 +29,7 @@ private fun Canvas.neon(path: Path, paint: Paint, width: Float) {
     }
 }
 
-/** Latar bersudut potong dengan garis neon, ciri panel RSJETTT. */
+/** Latar bersudut potong dengan garis neon, ciri panel JETTT. */
 class NeonShape(
     private val cut: Float,
     private val top: Int,

@@ -32,6 +32,7 @@ import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -381,14 +382,11 @@ class OverlayService : Service() {
             setPadding(dp(8), 0, dp(8), 0)
         }
         center.addView(
-            text("RSJETTT SPACE", 13f).apply {
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
-                letterSpacing = 0.12f
-                gravity = Gravity.CENTER
-                setShadowLayer(dp(8).toFloat(), 0f, 0f, INK)
-                setPadding(0, dp(1), 0, dp(3))
+            ImageView(ui).apply {
+                setImageResource(R.drawable.wordmark)
+                contentDescription = "jettt space"
             },
-            LinearLayout.LayoutParams(-1, -2),
+            LinearLayout.LayoutParams(-1, dp(24)),
         )
         stats = text("Membaca…", 12f, INK).apply {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
@@ -498,7 +496,7 @@ class OverlayService : Service() {
                     else NotificationManager.INTERRUPTION_FILTER_PRIORITY,
                 )
             } else {
-                toast("Izin belum aktif. Aktifkan di aplikasi rsjettt space sebelum main.")
+                toast("Izin belum aktif. Aktifkan di aplikasi jettt space sebelum main.")
             }
         }
 
@@ -527,7 +525,7 @@ class OverlayService : Service() {
                     else NotificationManager.INTERRUPTION_FILTER_ALARMS,
                 )
             } else {
-                toast("Izin belum aktif. Aktifkan di aplikasi rsjettt space sebelum main.")
+                toast("Izin belum aktif. Aktifkan di aplikasi jettt space sebelum main.")
             }
         }
 
@@ -536,7 +534,7 @@ class OverlayService : Service() {
         val cooling = prefs.getBoolean(KEY_COOLING, false)
         tile(right, "Screen Cooling", ICON_SNOW, cooling) {
             if (!cooling && !Settings.System.canWrite(this)) {
-                toast("Izin kecerahan belum aktif. Aktifkan di aplikasi rsjettt space.")
+                toast("Izin kecerahan belum aktif. Aktifkan di aplikasi jettt space.")
             } else {
                 prefs.edit().putBoolean(KEY_COOLING, !cooling).apply()
                 refreshNow()
@@ -607,7 +605,7 @@ class OverlayService : Service() {
         if (Settings.System.canWrite(this)) {
             Settings.System.putInt(contentResolver, name, value)
         } else {
-            toast("Izin belum aktif. Aktifkan di aplikasi rsjettt space sebelum main.")
+            toast("Izin belum aktif. Aktifkan di aplikasi jettt space sebelum main.")
         }
     }
 

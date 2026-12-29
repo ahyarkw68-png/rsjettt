@@ -26,6 +26,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.cloudy
@@ -53,14 +56,16 @@ fun SpaceBackground(modifier: Modifier) {
         remember { mutableFloatStateOf(0.4f) }
     }
     Canvas(modifier.background(Brush.verticalGradient(listOf(NavyLight, Navy, Color.Black)))) {
-        fun orb(center: Offset, radius: Float, alpha: Float) = drawCircle(
-            brush = Brush.radialGradient(listOf(accent.copy(alpha = alpha), Color.Transparent), center, radius),
-            radius = radius,
-            center = center,
-        )
+        // Lintasan cahaya tipis, senada dengan orbit pada logo.
         val d = drift.value
-        orb(Offset(size.width * (0.1f + 0.25f * d), size.height * 0.15f), size.minDimension * 0.7f, 0.18f)
-        orb(Offset(size.width * (0.95f - 0.2f * d), size.height * (0.55f + 0.15f * d)), size.minDimension * 0.6f, 0.12f)
+        fun orbit(top: Float, tilt: Float, alpha: Float) = rotate(tilt) {
+            val area = Size(size.width * 1.9f, size.minDimension * 0.55f)
+            val start = Offset(-size.width * 0.45f, size.height * top)
+            drawOval(accent.copy(alpha = alpha * 0.25f), start, area, style = Stroke(10.dp.toPx()))
+            drawOval(accent.copy(alpha = alpha), start, area, style = Stroke(1.dp.toPx()))
+        }
+        orbit(0.02f + 0.06f * d, -18f, 0.22f)
+        orbit(0.62f - 0.06f * d, -12f, 0.12f)
     }
 }
 
@@ -69,7 +74,7 @@ fun SpaceBackground(modifier: Modifier) {
 fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val visuals = LocalEffects.current.visuals
     val sky = LocalSky.current
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(16.dp)
     val blurred = visuals.blur && sky != null
     val glass = if (blurred) {
         Modifier.cloudy(sky = sky!!, radius = 8 + visuals.quality / 4, shape = shape)

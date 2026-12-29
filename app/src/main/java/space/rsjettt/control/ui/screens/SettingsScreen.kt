@@ -72,7 +72,7 @@ fun SettingsScreen(vm: MainViewModel, settings: AppSettings) {
             GlassPanel {
                 PanelTitle("Tentang aplikasi", SpaceIcons.Settings)
                 Text(
-                    "rsjettt space adalah dashboard pendamping bermain. Tanpa cheat, tanpa root, " +
+                    "jettt space adalah dashboard pendamping bermain. Tanpa cheat, tanpa root, " +
                         "tanpa modifikasi game, dan tanpa izin internet. Tidak berafiliasi dengan Garena.",
                     color = Muted, fontSize = 13.sp,
                 )

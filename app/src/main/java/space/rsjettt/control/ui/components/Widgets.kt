@@ -3,6 +3,9 @@ package space.rsjettt.control.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import space.rsjettt.control.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -54,7 +57,9 @@ fun ScreenColumns(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column {
-                Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Image(painterResource(R.drawable.wordmark), "jettt space", Modifier.height(30.dp))
+                Spacer(Modifier.height(14.dp))
+                Text(title, fontSize = 32.sp, fontWeight = FontWeight.Black)
                 Text(subtitle, color = Muted, fontSize = 13.sp)
             }
             if (wide) {

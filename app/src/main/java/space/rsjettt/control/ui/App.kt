@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
@@ -115,7 +117,7 @@ fun RsjetttApp(vm: MainViewModel = viewModel()) {
                             }
                         }
 
-                        val barColor = Color.Black.copy(alpha = 0.45f)
+                        val barColor = Color.Black.copy(alpha = 0.92f)
                         if (wide) {
                             Row(Modifier.fillMaxSize()) {
                                 NavigationRail(containerColor = barColor) {
@@ -124,6 +126,9 @@ fun RsjetttApp(vm: MainViewModel = viewModel()) {
                                             selected = page == it,
                                             onClick = { page = it },
                                             icon = { Icon(it.icon, it.label) },
+                                            colors = NavigationRailItemDefaults.colors(
+                                                selectedIconColor = Color.Black, indicatorColor = Color.White,
+                                            ),
                                         )
                                     }
                                 }
@@ -139,6 +144,11 @@ fun RsjetttApp(vm: MainViewModel = viewModel()) {
                                             onClick = { page = it },
                                             icon = { Icon(it.icon, null) },
                                             label = { Text(it.label, maxLines = 1) },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                selectedIconColor = Color.Black,
+                                                selectedTextColor = Color.White,
+                                                indicatorColor = Color.White,
+                                            ),
                                         )
                                     }
                                 }

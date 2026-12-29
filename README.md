@@ -1,11 +1,11 @@
-# RSJETTT SPACE – Control CSS
+# JETTT SPACE – Control CSS
 
 Dashboard pendamping bermain untuk Android 12+ (Kotlin, Jetpack Compose, Material 3, MVVM, DataStore).
 
 ## Membangun APK
 
 **Android Studio** (versi terbaru yang mendukung Android Gradle Plugin 9.3):
-1. File ▸ Open ▸ pilih folder `RSJETTT-SPACE`, tunggu Gradle Sync (perlu internet saat pertama kali).
+1. File ▸ Open ▸ pilih folder `JETTT-SPACE`, tunggu Gradle Sync (perlu internet saat pertama kali).
 2. Pastikan SDK Platform 37 terpasang (SDK Manager).
 3. Build ▸ Build APK(s). Hasil: `app/build/outputs/apk/debug/`.
 
