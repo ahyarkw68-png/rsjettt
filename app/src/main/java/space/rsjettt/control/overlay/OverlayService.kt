@@ -11,9 +11,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
@@ -49,7 +47,6 @@ class OverlayService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var handle: View? = null
     private var panel: View? = null
-    private var crosshair: View? = null
     private var hud: TextView? = null
     private var stats: TextView? = null
 
@@ -88,10 +85,9 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        listOfNotNull(handle, panel, crosshair, hud).forEach { windows.removeView(it) }
+        listOfNotNull(handle, panel, hud).forEach { windows.removeView(it) }
         handle = null
         panel = null
-        crosshair = null
         hud = null
         super.onDestroy()
     }
@@ -230,7 +226,6 @@ class OverlayService : Service() {
             )
         }
 
-        tile("Crosshair", active = crosshair != null) { toggleCrosshair() }
         tile("Info Monitor", active = hud != null) { toggleHud() }
 
         val notifications = getSystemService(NotificationManager::class.java)
@@ -320,17 +315,6 @@ class OverlayService : Service() {
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
-    private fun toggleCrosshair() {
-        crosshair?.let {
-            windows.removeView(it)
-            crosshair = null
-            return
-        }
-        val view = CrosshairView(this)
-        windows.addView(view, params(dp(40), dp(40), Gravity.CENTER, touchable = false))
-        crosshair = view
-    }
-
     private fun toggleHud() {
         hud?.let {
             windows.removeView(it)
@@ -343,24 +327,6 @@ class OverlayService : Service() {
         }
         windows.addView(view, params(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, touchable = false))
         hud = view
-    }
-
-    private class CrosshairView(context: Context) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(0, 229, 255)
-            strokeWidth = 2 * resources.displayMetrics.density
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            val c = width / 2f
-            val gap = width * 0.12f
-            val end = width * 0.38f
-            canvas.drawCircle(c, c, paint.strokeWidth, paint)
-            canvas.drawLine(c - end, c, c - gap, c, paint)
-            canvas.drawLine(c + gap, c, c + end, c, paint)
-            canvas.drawLine(c, c - end, c, c - gap, paint)
-            canvas.drawLine(c, c + gap, c, c + end, paint)
-        }
     }
 
     companion object {
