@@ -102,7 +102,7 @@ fun GameLibrary(vm: MainViewModel, settings: AppSettings) {
     var adding by remember { mutableStateOf(false) }
     var launching by remember { mutableStateOf<String?>(null) }
     launching?.let { target ->
-        LaunchOverlay {
+        LaunchOverlay(games.firstOrNull { it.packageName == target }?.name ?: "Game") {
             launching = null
             context.launchPackage(target)
         }
