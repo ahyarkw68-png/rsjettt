@@ -13,8 +13,8 @@ android {
         applicationId = "space.rsjettt.control"
         minSdk = 31 // Android 12
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.1.1"
+        versionCode = 5
+        versionName = "1.2.0"
         // Hanya arsitektur HP asli; emulator x86 tidak disertakan.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

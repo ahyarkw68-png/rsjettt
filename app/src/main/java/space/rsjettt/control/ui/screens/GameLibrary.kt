@@ -88,6 +88,12 @@ fun GameLibrary(vm: MainViewModel, settings: AppSettings) {
             }
         }
         FormaButton(onClick = { adding = true }, variant = FormaButtonVariant.Outlined) { Text("+ Tambah game") }
+        if (overlayAllowed) {
+            FormaButton(onClick = {
+                vm.startSession()
+                OverlayService.start(context)
+            }) { Text("Aktifkan panel sekarang") }
+        }
         if (!overlayAllowed) {
             Text("Untuk panel di dalam game, izinkan \"Tampil di atas aplikasi lain\".", color = Muted, fontSize = 12.sp)
             FormaButton(onClick = {
