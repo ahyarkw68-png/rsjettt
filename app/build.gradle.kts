@@ -13,14 +13,18 @@ android {
         applicationId = "space.rsjettt.control"
         minSdk = 31 // Android 12
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
+        // Hanya arsitektur HP asli; emulator x86 tidak disertakan.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // Untuk uji coba. Ganti dengan keystore sendiri sebelum dipublikasikan.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
