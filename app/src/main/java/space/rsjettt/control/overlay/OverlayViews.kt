@@ -16,8 +16,8 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
 
 private val Metal = Color.rgb(190, 190, 190)
-internal var Ink = Color.rgb(30, 139, 255)
-internal var Smoke = Color.rgb(10, 60, 140)
+internal var Ink = Color.WHITE
+internal var Smoke = Color.rgb(120, 120, 120)
 
 /** Garis neon: dua lapisan tembus pandang sebagai pendar, lalu garis inti. */
 private fun Canvas.neon(path: Path, paint: Paint, width: Float) {

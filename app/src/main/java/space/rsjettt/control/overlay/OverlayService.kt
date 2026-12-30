@@ -279,7 +279,7 @@ class OverlayService : Service() {
 
     /** Warna panel mengikuti tema aplikasi. */
     private fun applyInk() {
-        val color = style(this).getInt(KEY_INK, Color.rgb(30, 139, 255))
+        val color = style(this).getInt(KEY_INK, Color.WHITE)
         Ink = color
         Smoke = Color.rgb(Color.red(color) / 2, Color.green(color) / 2, Color.blue(color) / 2)
     }
@@ -451,7 +451,7 @@ class OverlayService : Service() {
         val card = ScrollView(ui).apply {
             background = HudShape(
                 dp(18).toFloat(), dp(14).toFloat(),
-                Color.argb(alpha, 12, 18, 34), Color.argb(alpha, 0, 0, 0), dp(1).toFloat(),
+                Color.argb(alpha, 24, 24, 24), Color.argb(alpha, 0, 0, 0), dp(1).toFloat(),
             )
             isClickable = true
             isVerticalScrollBarEnabled = false
