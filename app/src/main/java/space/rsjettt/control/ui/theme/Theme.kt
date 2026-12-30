@@ -11,11 +11,11 @@ import dev.formaui.core.theme.FormaTheme
 import space.rsjettt.control.data.AppSettings
 import space.rsjettt.control.data.Visuals
 
-val Navy = Color(0xFF050505)
-val NavyLight = Color(0xFF121212)
-val Muted = Color(0xFFA3A3A3)
-val Danger = Color(0xFF9E9E9E)
-val Success = Color(0xFFFFFFFF)
+val Navy = Color(0xFFFAFAFA)
+val NavyLight = Color(0xFFF0F0F0)
+val Muted = Color(0xFF555555)
+val Danger = Color(0xFF444444)
+val Success = Color(0xFF111111)
 
 data class Effects(val visuals: Visuals, val intensity: Float, val smooth: Boolean)
 
@@ -26,26 +26,26 @@ val LocalEffects = staticCompositionLocalOf {
 @Composable
 fun SpaceTheme(settings: AppSettings, effects: Effects, content: @Composable () -> Unit) {
     val accent = Color(settings.accent.argb)
-    val dark = darkColorScheme(
+    val light = lightColorScheme(
         primary = accent,
-        onPrimary = Color.Black,
+        onPrimary = Color.White,
         secondary = accent,
         secondaryContainer = accent.copy(alpha = 0.22f),
-        onSecondaryContainer = Color.White,
+        onSecondaryContainer = Color.Black,
         background = Navy,
-        onBackground = Color.White,
+        onBackground = Color.Black,
         surface = Navy,
-        onSurface = Color.White,
+        onSurface = Color.Black,
         surfaceVariant = NavyLight,
         onSurfaceVariant = Muted,
         surfaceContainerHigh = NavyLight,
-        surfaceContainerHighest = Color(0xFF242424),
-        outline = Color(0xFF6B6B6B),
-        outlineVariant = Color(0xFF2E2E2E),
+        surfaceContainerHighest = Color(0xFFE4E4E4),
+        outline = Color(0xFF777777),
+        outlineVariant = Color(0xFFD0D0D0),
         error = Danger,
     )
-    // Aplikasi selalu gelap; skema terang hanya pelengkap.
-    FormaTheme(colorScheme = FormaColorScheme(light = lightColorScheme(), dark = dark), darkTheme = true) {
+    // Identitas jett Space: putih dengan tinta hitam.
+    FormaTheme(colorScheme = FormaColorScheme(light = light, dark = darkColorScheme()), darkTheme = false) {
         CompositionLocalProvider(LocalEffects provides effects, content = content)
     }
 }

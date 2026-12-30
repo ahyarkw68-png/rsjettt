@@ -19,15 +19,15 @@ jobs:
       - run: chmod +x gradlew && ./gradlew assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: jettt-space
+          name: jett-space
           path: app/build/outputs/apk/release/*.apk
       - name: Terbitkan APK di Releases
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk jettt-space.apk
-          gh release create "v1.7.0-build${{ github.run_number }}" jettt-space.apk \
-            --title "jettt space 1.7.0 (4 menu, hitam putih)" \
+          cp app/build/outputs/apk/release/app-release.apk jett-space.apk
+          gh release create "v3.0-build${{ github.run_number }}" jett-space.apk \
+            --title "jett Space 3.0" \
             --notes "APK release (dipangkas R8), ditandatangani kunci debug. Android 12 ke atas." \
             --target "${{ github.sha }}"

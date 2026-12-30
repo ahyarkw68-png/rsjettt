@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "jettt-space"
+rootProject.name = "jett-space"
 include(":app")

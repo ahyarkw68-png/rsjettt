@@ -30,7 +30,7 @@ object SpaceIcons {
         viewportHeight = 24f,
     ).addPath(
         pathData = addPathNodes(path),
-        stroke = SolidColor(Color.White),
+        stroke = SolidColor(Color.Black),
         strokeLineWidth = 1.7f,
         strokeLineCap = StrokeCap.Round,
         strokeLineJoin = StrokeJoin.Round,

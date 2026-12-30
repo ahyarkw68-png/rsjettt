@@ -25,7 +25,7 @@ import space.rsjettt.control.R
 
 @Composable
 fun Logo() {
-    Image(painterResource(R.drawable.logo), "Logo jettt space", Modifier.size(220.dp))
+    Image(painterResource(R.drawable.logo), "Logo jett Space", Modifier.size(220.dp))
 }
 
 /** Tombol utama: pil putih penuh; menjadi garis tepi saat sesi aktif. */
@@ -45,7 +45,7 @@ fun StartButton(active: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             if (active) "AKHIRI SESI  ■" else "MULAI SESI  →",
-            color = if (active) Color.White else Color.Black,
+            color = if (active) Color.Black else Color.White,
             fontSize = 17.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = 2.sp,

@@ -42,7 +42,7 @@ object SessionNotifier {
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_session)
             .setContentTitle("Sesi gaming aktif")
-            .setContentText("Ketuk untuk kembali ke jettt space")
+            .setContentText("Ketuk untuk kembali ke jett Space")
             .setWhen(startedAt)
             .setUsesChronometer(true)
             .setOngoing(true)

@@ -10,11 +10,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "space.rsjettt.control"
-        minSdk = 31 // Android 12
+        applicationId = "com.jettspace.next"
+        minSdk = 29 // Android 10
         targetSdk = 36
-        versionCode = 15
-        versionName = "1.7.0"
+        versionCode = 30
+        versionName = "3.0"
         // Hanya arsitektur HP asli; emulator x86 tidak disertakan.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

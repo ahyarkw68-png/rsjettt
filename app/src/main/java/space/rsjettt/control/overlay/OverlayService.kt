@@ -74,6 +74,8 @@ class OverlayService : Service() {
     private var temperatureGauge: GaugeView? = null
     private var ramGauge: GaugeView? = null
     private var tileWidth = 0
+    private var category = 0
+    private var game = ""
     private val network = Executors.newSingleThreadExecutor()
     private lateinit var prefs: SharedPreferences
     @Volatile private var pingMs: Int? = null
@@ -214,6 +216,10 @@ class OverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        intent?.getStringExtra(EXTRA_GAME)?.let {
+            game = it
+            handler.post { applyProfile(Profile.of(this, it)) }
+        }
         startInForeground()
         if (intent?.action == ACTION_STOP || !Settings.canDrawOverlays(this)) {
             stopSelf()
@@ -254,6 +260,7 @@ class OverlayService : Service() {
         panel = null
         hud = null
         hudButton = null
+        restoreOriginal()
         super.onDestroy()
     }
 
@@ -284,6 +291,50 @@ class OverlayService : Service() {
         Smoke = Color.rgb(Color.red(color) / 2, Color.green(color) / 2, Color.blue(color) / 2)
     }
 
+    @Suppress("DEPRECATION")
+    private fun screenBounds(): Rect = if (Build.VERSION.SDK_INT >= 30) {
+        windows.currentWindowMetrics.bounds
+    } else {
+        val metrics = android.util.DisplayMetrics().also { windows.defaultDisplay.getRealMetrics(it) }
+        Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+    }
+
+    /** Menyimpan setelan asli sekali, sebelum profil mengubahnya. */
+    private var original: Triple<Int, Int, Int>? = null
+
+    private fun applyProfile(profile: Profile) {
+        val notifications = getSystemService(NotificationManager::class.java)
+        if (original == null) {
+            original = Triple(
+                readSetting(Settings.System.SCREEN_BRIGHTNESS, 128),
+                readSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, 0),
+                notifications.currentInterruptionFilter,
+            )
+        }
+        highRefresh = profile.highRefresh
+        keepAwake = profile.keepAwake
+        if (notifications.isNotificationPolicyAccessGranted) {
+            notifications.setInterruptionFilter(profile.filter ?: original!!.third)
+        }
+        if (profile.brightness != null) {
+            writeSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            writeSetting(Settings.System.SCREEN_BRIGHTNESS, profile.brightness)
+        } else {
+            writeSetting(Settings.System.SCREEN_BRIGHTNESS, original!!.first)
+            writeSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, original!!.second)
+        }
+        applyWindowOptions()
+    }
+
+    private fun restoreOriginal() {
+        val (brightness, mode, filter) = original ?: return
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS, brightness)
+        writeSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, mode)
+        val notifications = getSystemService(NotificationManager::class.java)
+        if (notifications.isNotificationPolicyAccessGranted) notifications.setInterruptionFilter(filter)
+        original = null
+    }
+
     private fun dp(value: Int) = (value * ui.resources.displayMetrics.density).toInt()
 
     private fun params(width: Int, height: Int, gravity: Int, touchable: Boolean = true): WindowManager.LayoutParams {
@@ -293,7 +344,11 @@ class OverlayService : Service() {
             width, height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags, PixelFormat.TRANSLUCENT,
         ).also {
             it.gravity = gravity
-            it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            it.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             // Android 12+ memblokir sentuhan yang menembus overlay dengan opasitas di atas 0,8.
             if (!touchable) it.alpha = 0.8f
         }
@@ -308,7 +363,7 @@ class OverlayService : Service() {
     private fun showHandle() {
         applyInk()
         val height = dp(110)
-        val screen = windows.currentWindowMetrics.bounds
+        val screen = screenBounds()
         // Sengaja di seperempat atas: bagian tengah tepi kiri sering tertutup kamera saat landscape.
         if (handleY < 0) handleY = (screen.height() * 0.18f).toInt()
         val view = FrameLayout(ui)
@@ -376,14 +431,14 @@ class OverlayService : Service() {
         if (panel != null) return
         applyInk()
         handle?.visibility = View.INVISIBLE
-        val screen = windows.currentWindowMetrics.bounds
+        val screen = screenBounds()
         val landscape = screen.width() > screen.height()
         val width = minOf(screen.width() - dp(16), dp(680))
         // Portrait: enam kolom tombol harus muat di antara dua pengukur.
         tileWidth = if (landscape) dp(52) else (width - dp(2 * 26 + 24)) / 6
 
-        val left = GridLayout(ui).apply { columnCount = 3 }
-        val right = GridLayout(ui).apply { columnCount = 3 }
+        val left = GridLayout(ui).apply { columnCount = 2 }
+        val right = GridLayout(ui).apply { columnCount = 2 }
         fillTiles(left, right)
 
         val center = LinearLayout(ui).apply {
@@ -393,7 +448,7 @@ class OverlayService : Service() {
         center.addView(
             ImageView(ui).apply {
                 setImageResource(R.drawable.wordmark)
-                contentDescription = "jettt space"
+                contentDescription = "jett Space"
             },
             LinearLayout.LayoutParams(-1, dp(24)),
         )
@@ -403,6 +458,35 @@ class OverlayService : Service() {
             setPadding(0, 0, 0, 0)
         }
         center.addView(stats, LinearLayout.LayoutParams(-1, -2))
+        fun chips(names: List<String>, selected: () -> Int, onPick: (Int) -> Unit) {
+            val row = LinearLayout(ui).apply { gravity = Gravity.CENTER }
+            fun draw() {
+                row.removeAllViews()
+                names.forEachIndexed { i, name ->
+                    val on = i == selected()
+                    row.addView(text(name, 9f, if (on) Color.BLACK else Color.WHITE).apply {
+                        background = rounded(if (on) Color.WHITE else Color.argb(60, 255, 255, 255), 8)
+                        setPadding(dp(9), dp(4), dp(9), dp(4))
+                        setOnClickListener {
+                            onPick(i)
+                            draw()
+                        }
+                    }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+                }
+            }
+            draw()
+            center.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+        chips(CATEGORIES, { category }) {
+            category = it
+            fillTiles(left, right)
+        }
+        chips(Profile.entries.map { it.label }, { Profile.of(this, game).ordinal }) {
+            val profile = Profile.entries[it]
+            Profile.save(this, game, profile)
+            applyProfile(profile)
+            fillTiles(left, right)
+        }
         center.addView(monitorPanel(), LinearLayout.LayoutParams(-1, -2))
         addSliders(center)
         val footer = LinearLayout(ui).apply { gravity = Gravity.CENTER }
@@ -480,7 +564,10 @@ class OverlayService : Service() {
     private fun fillTiles(left: GridLayout, right: GridLayout) {
         left.removeAllViews()
         right.removeAllViews()
-        fun tile(grid: GridLayout, label: String, icon: String, active: Boolean, onClick: () -> Unit) {
+        var placed = 0
+        fun tile(group: Int, label: String, icon: String, active: Boolean, onClick: () -> Unit) {
+            if (group != category) return
+            val grid = if (placed++ % 2 == 0) left else right
             val cell = LinearLayout(ui).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -499,63 +586,63 @@ class OverlayService : Service() {
             grid.addView(cell, ViewGroup.LayoutParams(tileWidth, dp(64)))
         }
 
-        tile(left, "Info Monitor", ICON_INFO, hud != null) { toggleHud() }
+        tile(0, "Info Monitor", ICON_INFO, hud != null) { toggleHud() }
 
         val notifications = getSystemService(NotificationManager::class.java)
         val quiet = notifications.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
-        tile(left, "Jangan Ganggu", ICON_MOON, quiet) {
+        tile(2, "Jangan Ganggu", ICON_MOON, quiet) {
             if (notifications.isNotificationPolicyAccessGranted) {
                 notifications.setInterruptionFilter(
                     if (quiet) NotificationManager.INTERRUPTION_FILTER_ALL
                     else NotificationManager.INTERRUPTION_FILTER_PRIORITY,
                 )
             } else {
-                toast("Izin belum aktif. Aktifkan di aplikasi jettt space sebelum main.")
+                toast("Izin belum aktif. Aktifkan di aplikasi jett Space sebelum main.")
             }
         }
 
         val rotationLocked = readSetting(Settings.System.ACCELEROMETER_ROTATION, 1) == 0
-        tile(left, "Kunci Rotasi", ICON_ROTATE, rotationLocked) {
+        tile(1, "Kunci Rotasi", ICON_ROTATE, rotationLocked) {
             writeSetting(Settings.System.ACCELEROMETER_ROTATION, if (rotationLocked) 1 else 0)
         }
 
         val manual = Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
         val brightnessLocked = readSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, manual) == manual
-        tile(right, "Kunci Cerah", ICON_SUN, brightnessLocked) {
+        tile(1, "Kunci Cerah", ICON_SUN, brightnessLocked) {
             writeSetting(Settings.System.SCREEN_BRIGHTNESS_MODE, if (brightnessLocked) 1 else manual)
         }
 
         val hz = handle?.display?.refreshRate?.roundToInt()
-        tile(right, "Hz Tinggi ${hz ?: "—"}", ICON_SCREEN, highRefresh) {
+        tile(1, "Hz Tinggi ${hz ?: "—"}", ICON_SCREEN, highRefresh) {
             highRefresh = !highRefresh
             applyWindowOptions()
             toast(if (highRefresh) "Meminta refresh rate tertinggi. HP atau game bisa menolaknya." else "Refresh rate kembali normal")
         }
         val blocked = notifications.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_ALARMS
-        tile(left, "Blokir Notif", ICON_BLOCK, blocked) {
+        tile(2, "Blokir Notif", ICON_BLOCK, blocked) {
             if (notifications.isNotificationPolicyAccessGranted) {
                 notifications.setInterruptionFilter(
                     if (blocked) NotificationManager.INTERRUPTION_FILTER_ALL
                     else NotificationManager.INTERRUPTION_FILTER_ALARMS,
                 )
             } else {
-                toast("Izin belum aktif. Aktifkan di aplikasi jettt space sebelum main.")
+                toast("Izin belum aktif. Aktifkan di aplikasi jett Space sebelum main.")
             }
         }
 
         val alert = prefs.getBoolean(KEY_ALERT, true)
-        tile(right, "Heat Alert", ICON_HEAT, alert) { prefs.edit().putBoolean(KEY_ALERT, !alert).apply() }
+        tile(0, "Heat Alert", ICON_HEAT, alert) { prefs.edit().putBoolean(KEY_ALERT, !alert).apply() }
         val cooling = prefs.getBoolean(KEY_COOLING, false)
-        tile(right, "Screen Cooling", ICON_SNOW, cooling) {
+        tile(0, "Screen Cooling", ICON_SNOW, cooling) {
             if (!cooling && !Settings.System.canWrite(this)) {
-                toast("Izin kecerahan belum aktif. Aktifkan di aplikasi jettt space.")
+                toast("Izin kecerahan belum aktif. Aktifkan di aplikasi jett Space.")
             } else {
                 prefs.edit().putBoolean(KEY_COOLING, !cooling).apply()
                 refreshNow()
             }
         }
 
-        tile(right, "Layar Nyala", ICON_AWAKE, keepAwake) {
+        tile(1, "Layar Nyala", ICON_AWAKE, keepAwake) {
             keepAwake = !keepAwake
             applyWindowOptions()
         }
@@ -619,7 +706,7 @@ class OverlayService : Service() {
         if (Settings.System.canWrite(this)) {
             Settings.System.putInt(contentResolver, name, value)
         } else {
-            toast("Izin belum aktif. Aktifkan di aplikasi jettt space sebelum main.")
+            toast("Izin belum aktif. Aktifkan di aplikasi jett Space sebelum main.")
         }
     }
 
@@ -639,7 +726,7 @@ class OverlayService : Service() {
         val itemWidth = dp(52)
         val buttonSize = dp(24)
         val barWidth = itemWidth * HUD_ICONS.size + dp(8)
-        val left = ((windows.currentWindowMetrics.bounds.width() - barWidth - buttonSize) / 2).coerceAtLeast(0)
+        val left = ((screenBounds().width() - barWidth - buttonSize) / 2).coerceAtLeast(0)
 
         val bar = LinearLayout(ui).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -710,6 +797,8 @@ class OverlayService : Service() {
         private const val ICON_SCREEN = "M3 5h18v12H3z M9 21h6 M12 17v4"
         private const val ICON_AWAKE = "M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0.01 0z"
 
+        const val EXTRA_GAME = "game"
+        private val CATEGORIES = listOf("MONITOR", "LAYAR", "FOKUS")
         const val KEY_INK = "ink"
         const val KEY_GAUGES = "gauges"
         const val KEY_OPACITY = "opacity"
@@ -718,8 +807,8 @@ class OverlayService : Service() {
 
         fun setInk(context: Context, color: Int) = style(context).edit().putInt(KEY_INK, color).apply()
 
-        fun start(context: Context) {
-            context.startForegroundService(Intent(context, OverlayService::class.java))
+        fun start(context: Context, game: String? = null) {
+            context.startForegroundService(Intent(context, OverlayService::class.java).putExtra(EXTRA_GAME, game))
         }
 
         fun stop(context: Context) {

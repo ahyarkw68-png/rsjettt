@@ -55,7 +55,7 @@ fun SpaceBackground(modifier: Modifier) {
     } else {
         remember { mutableFloatStateOf(0.4f) }
     }
-    Canvas(modifier.background(Brush.verticalGradient(listOf(NavyLight, Navy, Color.Black)))) {
+    Canvas(modifier.background(Brush.verticalGradient(listOf(NavyLight, Navy, Color.White)))) {
         // Lintasan cahaya tipis, senada dengan orbit pada logo.
         val d = drift.value
         fun orbit(top: Float, tilt: Float, alpha: Float) = rotate(tilt) {
@@ -87,7 +87,7 @@ fun GlassPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
             .fillMaxWidth()
             .clip(shape)
             .then(glass)
-            .background(if (blurred) Color.White.copy(alpha = 0.06f) else NavyLight.copy(alpha = 0.82f))
+            .background(if (blurred) Color.Black.copy(alpha = 0.06f) else NavyLight.copy(alpha = 0.82f))
             .border(1.dp, Brush.linearGradient(listOf(accent.copy(0.75f), accent.copy(0.08f), accent.copy(0.4f))), shape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

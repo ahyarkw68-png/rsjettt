@@ -22,7 +22,6 @@ import dev.formaui.components.button.FormaButton
 import dev.formaui.components.button.FormaButtonVariant
 import dev.formaui.components.slider.FormaSlider
 import space.rsjettt.control.BuildConfig
-import space.rsjettt.control.data.Accent
 import space.rsjettt.control.data.AppSettings
 import space.rsjettt.control.data.Feature
 import space.rsjettt.control.data.openNotificationSettings
@@ -50,7 +49,7 @@ fun rememberNotificationToggle(vm: MainViewModel): (Boolean) -> Unit {
 }
 
 @Composable
-fun SettingsScreen(vm: MainViewModel, settings: AppSettings, onGraphics: () -> Unit) {
+fun SettingsScreen(vm: MainViewModel, settings: AppSettings) {
     val context = LocalContext.current
     val panel = remember { OverlayService.style(context) }
     var gauges by remember { mutableStateOf(panel.getBoolean(OverlayService.KEY_GAUGES, true)) }
@@ -61,22 +60,8 @@ fun SettingsScreen(vm: MainViewModel, settings: AppSettings, onGraphics: () -> U
 
     ScreenColumns(
         title = "Setting",
-        subtitle = "Pengaturan aplikasi jettt space",
+        subtitle = "Pengaturan aplikasi jett Space",
         first = {
-            GlassPanel {
-                PanelTitle("Tema & warna", SpaceIcons.Graphics)
-                Accent.entries.forEach { accent ->
-                    FormaButton(
-                        onClick = { vm.setAccent(accent) },
-                        variant = if (accent == settings.accent) FormaButtonVariant.Filled else FormaButtonVariant.Outlined,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(accent.label) }
-                }
-                FormaButton(onClick = onGraphics, variant = FormaButtonVariant.Text) { Text("Preset efek tampilan ›") }
-                SwitchRow(Feature.GRAPHICS_PREF.title, Feature.GRAPHICS_PREF.description, settings.has(Feature.GRAPHICS_PREF)) {
-                    vm.setFeature(Feature.GRAPHICS_PREF, it)
-                }
-            }
             GlassPanel {
                 Text("Intensitas animasi: ${(intensity * 100).toInt()}%")
                 FormaSlider(
@@ -114,12 +99,12 @@ fun SettingsScreen(vm: MainViewModel, settings: AppSettings, onGraphics: () -> U
                     valueRange = 0.5f..1f,
                     onValueChangeFinished = { panel.edit().putFloat(OverlayService.KEY_OPACITY, opacity).apply() },
                 )
-                Text("Warna panel mengikuti tema. Berlaku saat panel dibuka lagi.", color = Muted, fontSize = 12.sp)
+                Text("Berlaku saat panel dibuka lagi.", color = Muted, fontSize = 12.sp)
             }
             GlassPanel {
                 PanelTitle("Tentang aplikasi", SpaceIcons.Settings)
                 Text(
-                    "jettt space adalah dashboard pendamping bermain. Tanpa cheat, tanpa root, " +
+                    "jett Space adalah dashboard pendamping bermain. Tanpa cheat, tanpa root, " +
                         "tanpa modifikasi game. Internet hanya dipakai untuk mengukur ping. Tidak berafiliasi dengan Garena.",
                     color = Muted, fontSize = 13.sp,
                 )

@@ -164,7 +164,7 @@ private fun TouchPad() {
                 .fillMaxWidth()
                 .height(160.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color.White.copy(alpha = 0.08f))
+                .background(Color.Black.copy(alpha = 0.08f))
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         var start = 0L

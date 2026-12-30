@@ -58,7 +58,7 @@ fun ScreenColumns(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column {
-                Image(painterResource(R.drawable.wordmark), "jettt space", Modifier.height(30.dp))
+                Image(painterResource(R.drawable.wordmark), "jett Space", Modifier.height(30.dp))
                 Spacer(Modifier.height(14.dp))
                 Text(title, fontSize = 32.sp, fontWeight = FontWeight.Black)
                 Text(subtitle, color = Muted, fontSize = 13.sp)
@@ -105,7 +105,7 @@ fun UsageBar(fraction: Float) {
     )
     Canvas(Modifier.fillMaxWidth().height(8.dp)) {
         val radius = CornerRadius(size.height / 2)
-        drawRoundRect(Color.White.copy(alpha = 0.10f), cornerRadius = radius)
+        drawRoundRect(Color.Black.copy(alpha = 0.10f), cornerRadius = radius)
         drawRoundRect(accent, size = Size(size.width * animated, size.height), cornerRadius = radius)
     }
 }
@@ -116,7 +116,7 @@ fun LineGraph(values: List<Float?>, maxValue: Float, color: Color) {
     Canvas(Modifier.fillMaxWidth().height(110.dp)) {
         repeat(5) {
             val y = size.height * it / 4
-            drawLine(Color.White.copy(alpha = 0.08f), Offset(0f, y), Offset(size.width, y))
+            drawLine(Color.Black.copy(alpha = 0.08f), Offset(0f, y), Offset(size.width, y))
         }
         val path = Path()
         var drawing = false
