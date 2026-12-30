@@ -46,6 +46,10 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import space.rsjettt.control.R
+import space.rsjettt.control.capture.CaptureActivity
+import space.rsjettt.control.capture.CaptureService
+import space.rsjettt.control.data.NoticeStore
+import space.rsjettt.control.data.cleanRam
 import space.rsjettt.control.data.DeviceMonitor
 import space.rsjettt.control.data.formatBytes
 import space.rsjettt.control.data.DeviceSnapshot
@@ -67,6 +71,7 @@ class OverlayService : Service() {
     private val clock = SimpleDateFormat("HH:mm", Locale.US)
     private var handle: View? = null
     private var panel: View? = null
+    private var notices: View? = null
     private var hud: View? = null
     private var hudButton: View? = null
     private val hudValues = mutableListOf<TextView>()
@@ -240,6 +245,7 @@ class OverlayService : Service() {
         handler.postDelayed({
             if (handle == null) return@postDelayed
             closePanel()
+            closeNotices()
             handle?.let { windows.removeView(it) }
             handle = null
             handleY = -1
@@ -255,9 +261,10 @@ class OverlayService : Service() {
         handler.removeCallbacksAndMessages(null)
         network.shutdownNow()
         restoreBrightness()
-        listOfNotNull(handle, panel, hud, hudButton).forEach { windows.removeView(it) }
+        listOfNotNull(handle, panel, hud, hudButton, notices).forEach { windows.removeView(it) }
         handle = null
         panel = null
+        notices = null
         hud = null
         hudButton = null
         restoreOriginal()
@@ -449,6 +456,7 @@ class OverlayService : Service() {
             ImageView(ui).apply {
                 setImageResource(R.drawable.wordmark)
                 contentDescription = "jett Space"
+                setColorFilter(Color.WHITE)
             },
             LinearLayout.LayoutParams(-1, dp(24)),
         )
@@ -573,6 +581,7 @@ class OverlayService : Service() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(0, dp(4), 0, 0)
                 setOnClickListener {
+                    it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                     onClick()
                     if (panel != null) fillTiles(left, right)
                 }
@@ -646,6 +655,61 @@ class OverlayService : Service() {
             keepAwake = !keepAwake
             applyWindowOptions()
         }
+
+        tile(3, "Screenshot", ICON_CAMERA, false) {
+            if (CaptureService.recording) {
+                toast("Hentikan rekaman dulu")
+            } else {
+                closePanel()
+                CaptureActivity.start(this, record = false, mic = false)
+            }
+        }
+        val recording = CaptureService.recording
+        val mic = prefs.getBoolean(KEY_MIC, true)
+        tile(3, if (recording) "Stop Rekam" else "Rekam Layar", ICON_RECORD, recording) {
+            closePanel()
+            if (recording) {
+                startService(Intent(this, CaptureService::class.java).setAction(CaptureService.ACTION_STOP))
+            } else {
+                CaptureActivity.start(this, record = true, mic = mic)
+            }
+        }
+        tile(3, "Mic Rekam", ICON_MIC, mic) {
+            prefs.edit().putBoolean(KEY_MIC, !mic).apply()
+            if (recording) toast("Berlaku untuk rekaman berikutnya")
+        }
+        tile(3, "Clean RAM", ICON_CLEAN, false) { cleanRam(game) { toast(it) } }
+        tile(2, "Notif Masuk", ICON_BELL, false) {
+            if (NoticeStore.allowed(this)) {
+                closePanel()
+                openNotices()
+            } else {
+                toast("Izinkan dulu di aplikasi jett Space: Pengaturan › Notifikasi Masuk")
+            }
+        }
+    }
+
+    private fun closeNotices() {
+        notices?.let { windows.removeView(it) }
+        notices = null
+    }
+
+    /** Daftar singkat notifikasi di atas game. Ketuk untuk menutup. */
+    private fun openNotices() {
+        closeNotices()
+        val list = LinearLayout(ui).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(10))
+            background = rounded(Color.argb(230, 0, 0, 0), 14)
+            addView(text("NOTIFIKASI  •  ketuk untuk tutup", 10f, Color.LTGRAY))
+            if (NoticeStore.items.isEmpty()) addView(text("Tidak ada", 11f))
+            NoticeStore.items.take(5).forEach {
+                addView(text("${it.app}: ${it.title} — ${it.text}", 11f).apply { maxLines = 2 })
+            }
+            setOnClickListener { closeNotices() }
+        }
+        windows.addView(list, params(dp(340), -2, Gravity.CENTER))
+        notices = list
     }
 
     /** Opsi ditempelkan ke jendela tab, sehingga berlaku selama overlay aktif. */
@@ -797,8 +861,16 @@ class OverlayService : Service() {
         private const val ICON_SCREEN = "M3 5h18v12H3z M9 21h6 M12 17v4"
         private const val ICON_AWAKE = "M2 12c3-5 6-7 10-7s7 2 10 7c-3 5-6 7-10 7s-7-2-10-7z M12 9a3 3 0 1 0 0.01 0z"
 
+        private const val ICON_CAMERA = "M3 8h4l2-3h6l2 3h4v11H3z M12 10a3.5 3.5 0 1 0 0.01 0z"
+        private const val ICON_RECORD = "M12 3a9 9 0 1 0 0.01 0z M12 8a4 4 0 1 0 0.01 0z"
+        private const val ICON_MIC = "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v3"
+        private const val ICON_CLEAN = "M14 3l-4 9 M6 12h10l2 9H5z M10 16v5 M14 16v5"
+        private const val ICON_BELL = "M6 16V10a6 6 0 0 1 12 0v6l2 2H4z M10 21h4"
+        private const val KEY_MIC = "record_mic"
+        const val KEY_SOUND = "launch_sound"
+
         const val EXTRA_GAME = "game"
-        private val CATEGORIES = listOf("MONITOR", "LAYAR", "FOKUS")
+        private val CATEGORIES = listOf("MONITOR", "LAYAR", "FOKUS", "ALAT")
         const val KEY_INK = "ink"
         const val KEY_GAUGES = "gauges"
         const val KEY_OPACITY = "opacity"

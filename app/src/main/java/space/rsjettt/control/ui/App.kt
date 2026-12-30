@@ -33,6 +33,7 @@ import space.rsjettt.control.R
 import space.rsjettt.control.data.Feature
 import space.rsjettt.control.ui.components.LocalSky
 import space.rsjettt.control.ui.screens.HomeScreen
+import space.rsjettt.control.ui.screens.NoticeScreen
 import space.rsjettt.control.ui.screens.PerformanceScreen
 import space.rsjettt.control.ui.screens.PrepScreen
 import space.rsjettt.control.ui.screens.SettingsScreen
@@ -42,6 +43,7 @@ import space.rsjettt.control.ui.theme.SpaceTheme
 private const val HOME = "home"
 private const val SETTINGS = "settings"
 private const val PERFORMANCE = "performance"
+private const val NOTICES = "notices"
 
 @Composable
 fun RsjetttApp(vm: MainViewModel = viewModel()) {
@@ -63,9 +65,9 @@ fun RsjetttApp(vm: MainViewModel = viewModel()) {
                 CompositionLocalProvider(LocalSky provides null) {
                     when (page) {
                         HOME -> HomeScreen(vm, settings, onSettings = { page = SETTINGS }) { page = it }
-                        SETTINGS, PERFORMANCE -> Column(Modifier.fillMaxSize().padding(horizontal = 40.dp)) {
+                        SETTINGS, PERFORMANCE, NOTICES -> Column(Modifier.fillMaxSize().padding(horizontal = 40.dp)) {
                             Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(24.dp)) {
-                                listOf(HOME to "‹  KEMBALI", SETTINGS to "PENGATURAN", PERFORMANCE to "PERFORMA")
+                                listOf(HOME to "‹  KEMBALI", SETTINGS to "PENGATURAN", PERFORMANCE to "PERFORMA", NOTICES to "NOTIFIKASI MASUK")
                                     .forEach { (target, label) ->
                                         Text(
                                             label,
@@ -76,7 +78,9 @@ fun RsjetttApp(vm: MainViewModel = viewModel()) {
                                         )
                                     }
                             }
-                            if (page == SETTINGS) {
+                            if (page == NOTICES) {
+                                NoticeScreen()
+                            } else if (page == SETTINGS) {
                                 SettingsScreen(vm, settings)
                             } else {
                                 val device by vm.device.collectAsStateWithLifecycle()

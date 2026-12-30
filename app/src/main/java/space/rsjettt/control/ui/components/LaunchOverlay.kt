@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -31,12 +32,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import space.rsjettt.control.R
+import space.rsjettt.control.data.playLaunchSound
+import space.rsjettt.control.overlay.OverlayService
 
 /** Tengkorak petir melesat melintasi layar sebelum game dibuka. Ketuk untuk melewati. */
 @Composable
 fun LaunchOverlay(gameName: String, onDone: () -> Unit) {
     val progress = remember { Animatable(0f) }
+    val context = LocalContext.current
     LaunchedEffect(Unit) {
+        if (OverlayService.style(context).getBoolean(OverlayService.KEY_SOUND, true)) playLaunchSound()
         progress.animateTo(1f, tween(2_200, easing = LinearEasing))
         onDone()
     }

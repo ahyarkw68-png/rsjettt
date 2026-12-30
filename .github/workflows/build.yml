@@ -27,7 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk jett-space.apk
-          gh release create "v3.0-build${{ github.run_number }}" jett-space.apk \
-            --title "jett Space 3.0" \
+          gh release create "v4.0-build${{ github.run_number }}" jett-space.apk \
+            --title "jett Space 4.0" \
             --notes "APK release (dipangkas R8), ditandatangani kunci debug. Android 12 ke atas." \
             --target "${{ github.sha }}"

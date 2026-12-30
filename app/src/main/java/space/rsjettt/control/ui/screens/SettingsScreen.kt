@@ -54,6 +54,7 @@ fun SettingsScreen(vm: MainViewModel, settings: AppSettings) {
     val panel = remember { OverlayService.style(context) }
     var gauges by remember { mutableStateOf(panel.getBoolean(OverlayService.KEY_GAUGES, true)) }
     var opacity by remember { mutableFloatStateOf(panel.getFloat(OverlayService.KEY_OPACITY, 0.9f)) }
+    var sound by remember { mutableStateOf(panel.getBoolean(OverlayService.KEY_SOUND, true)) }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var intensity by remember(settings.animationIntensity) { mutableFloatStateOf(settings.animationIntensity) }
     val toggleNotifications = rememberNotificationToggle(vm)
@@ -69,6 +70,10 @@ fun SettingsScreen(vm: MainViewModel, settings: AppSettings) {
                     onValueChange = { intensity = it },
                     onValueChangeFinished = { vm.setIntensity(intensity) },
                 )
+                SwitchRow("Suara peluncuran", "Bunyi pendek saat game dibuka.", sound) {
+                    sound = it
+                    panel.edit().putBoolean(OverlayService.KEY_SOUND, it).apply()
+                }
                 Text("0% mematikan animasi dekoratif.", color = Muted, fontSize = 12.sp)
                 SwitchRow(Feature.SMOOTH_UI.title, Feature.SMOOTH_UI.description, settings.has(Feature.SMOOTH_UI)) {
                     vm.setFeature(Feature.SMOOTH_UI, it)
