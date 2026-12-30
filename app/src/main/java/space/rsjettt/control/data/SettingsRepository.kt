@@ -34,6 +34,7 @@ class SettingsRepository(private val context: Context) {
         val intensity = floatPreferencesKey("intensity")
         val sessionStart = longPreferencesKey("session_start")
         val sessionBattery = intPreferencesKey("session_battery")
+        val lastDuration = longPreferencesKey("last_duration")
         val history = stringPreferencesKey("history")
         val games = stringSetPreferencesKey("games")
         fun feature(f: Feature) = booleanPreferencesKey("feature_${f.name}")
@@ -58,6 +59,7 @@ class SettingsRepository(private val context: Context) {
             animationIntensity = p[Keys.intensity] ?: d.animationIntensity,
             sessionStart = p[Keys.sessionStart] ?: 0L,
             sessionStartBattery = p[Keys.sessionBattery] ?: -1,
+            lastDuration = p[Keys.lastDuration] ?: 0L,
             history = Session.decodeAll(p[Keys.history].orEmpty()),
             addedGames = p[Keys.games].orEmpty(),
         )
@@ -101,8 +103,17 @@ class SettingsRepository(private val context: Context) {
             val all = listOf(session) + Session.decodeAll(it[Keys.history].orEmpty())
             it[Keys.history] = all.take(Session.MAX).joinToString("\n") { s -> s.encode() }
         }
+        if (start > 0L) it[Keys.lastDuration] = (now - start).coerceAtLeast(0L)
         it.remove(Keys.sessionStart)
         it.remove(Keys.sessionBattery)
+    }
+
+    /** Sesi yang dimulai sebelum HP dinyalakan ulang sudah tidak berlaku. */
+    suspend fun dropStaleSession(bootTime: Long) = edit {
+        if ((it[Keys.sessionStart] ?: bootTime) < bootTime) {
+            it.remove(Keys.sessionStart)
+            it.remove(Keys.sessionBattery)
+        }
     }
 
     suspend fun addGame(name: String) = edit { it[Keys.games] = it[Keys.games].orEmpty() + name }

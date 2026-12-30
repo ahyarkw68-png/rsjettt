@@ -13,8 +13,8 @@ android {
         applicationId = "com.jettspace.next"
         minSdk = 29 // Android 10
         targetSdk = 36
-        versionCode = 40
-        versionName = "4.0"
+        versionCode = 41
+        versionName = "4.1"
         // Hanya arsitektur HP asli; emulator x86 tidak disertakan.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

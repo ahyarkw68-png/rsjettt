@@ -75,6 +75,7 @@ import space.rsjettt.control.overlay.OverlayService
 import space.rsjettt.control.overlay.Profile
 import space.rsjettt.control.ui.MainViewModel
 import space.rsjettt.control.ui.components.LaunchOverlay
+import space.rsjettt.control.ui.components.SessionCard
 
 private val graphics = listOf(
     "SMOOTH" to "Grafik: Smooth • FPS: Tinggi",
@@ -167,6 +168,8 @@ fun PrepScreen(vm: MainViewModel, settings: AppSettings, packageName: String, on
                 }
             }
         }
+
+        SessionCard(settings, Modifier.at(584, 286, 200, 56), vm::stopSession)
 
         BigButton("MULAI GAME", 28, Modifier.at(243, 278, 322, 72)) {
             if (Settings.canDrawOverlays(context)) launch() else asking = true

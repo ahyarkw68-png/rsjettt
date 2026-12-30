@@ -42,6 +42,7 @@ import space.rsjettt.control.ui.components.InfoRow
 import space.rsjettt.control.ui.components.LineGraph
 import space.rsjettt.control.ui.components.PanelTitle
 import space.rsjettt.control.ui.components.ScreenColumns
+import space.rsjettt.control.ui.components.SessionCard
 import space.rsjettt.control.ui.components.SpaceIcons
 import space.rsjettt.control.ui.components.StatTile
 import space.rsjettt.control.ui.components.SwitchRow
@@ -97,6 +98,7 @@ fun PerformanceScreen(vm: MainViewModel, settings: AppSettings, device: DeviceSt
             }
         },
         second = {
+            SessionCard(settings, Modifier.fillMaxWidth(), vm::stopSession)
             GlassPanel {
                 PanelTitle("Pengaturan monitor", SpaceIcons.Control)
                 SwitchRow(Feature.BATTERY.title, Feature.BATTERY.description, settings.has(Feature.BATTERY) && vm.hasBattery, vm.hasBattery) {

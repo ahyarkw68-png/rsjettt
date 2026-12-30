@@ -75,6 +75,7 @@ import space.rsjettt.control.overlay.OverlayService
 import space.rsjettt.control.overlay.Profile
 import space.rsjettt.control.ui.MainViewModel
 import space.rsjettt.control.ui.components.LaunchOverlay
+import space.rsjettt.control.ui.components.SessionCard
 
 @Composable
 fun HomeScreen(vm: MainViewModel, settings: AppSettings, onSettings: () -> Unit, onPrepare: (String) -> Unit) {
@@ -137,6 +138,7 @@ fun HomeScreen(vm: MainViewModel, settings: AppSettings, onSettings: () -> Unit,
         BigButton("START", 40, Modifier.at(390, 184, 318, 76)) {
             if (current == null) adding = true else onPrepare(current.packageName)
         }
+        SessionCard(settings, Modifier.at(390, 336, 318, 56), vm::stopSession)
         Row(Modifier.at(400, 274, 298, 44)) {
             listOf("ϟ" to "PERFORMA", "✓" to "STABIL", "◎" to "RESPONSIF").forEach { (icon, label) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {

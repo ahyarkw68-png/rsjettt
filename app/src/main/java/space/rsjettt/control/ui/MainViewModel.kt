@@ -1,6 +1,7 @@
 package space.rsjettt.control.ui
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -20,10 +21,10 @@ import space.rsjettt.control.data.DeviceMonitor
 import space.rsjettt.control.data.DeviceSnapshot
 import space.rsjettt.control.data.Feature
 import space.rsjettt.control.data.Preset
+import space.rsjettt.control.data.SessionControl
 import space.rsjettt.control.data.SessionNotifier
 import space.rsjettt.control.data.SettingsRepository
 import space.rsjettt.control.data.Visuals
-import space.rsjettt.control.overlay.OverlayService
 
 data class Sample(val ramPercent: Float, val temperatureC: Float?)
 
@@ -54,6 +55,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeviceState())
 
     init {
+        update { dropStaleSession(System.currentTimeMillis() - SystemClock.elapsedRealtime()) }
         // Notifikasi selalu mengikuti status sesi dan saklar notifikasi.
         viewModelScope.launch {
             repository.settings
@@ -83,16 +85,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAccent(accent: Accent) = update { setAccent(accent) }
     fun setIntensity(value: Float) = update { setIntensity(value) }
     fun startSession() = update { startSession(System.currentTimeMillis(), monitor.battery().percent ?: -1) }
-    fun stopSession() {
-        val record = settings.value?.has(Feature.GAMING_DASHBOARD) == true
-        OverlayService.stop(getApplication())
-        update { stopSession(System.currentTimeMillis(), monitor.battery().percent ?: -1, record) }
-    }
+    fun stopSession() = SessionControl.end(getApplication())
     fun addGame(name: String) = update { addGame(name) }
     fun removeGame(name: String) = update { removeGame(name) }
     fun clearHistory() = update { clearHistory() }
     fun resetAll() {
-        OverlayService.stop(getApplication())
+        SessionControl.end(getApplication())
         update { resetAll() }
     }
 }

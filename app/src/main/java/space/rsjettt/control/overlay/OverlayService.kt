@@ -54,6 +54,14 @@ import space.rsjettt.control.data.DeviceMonitor
 import space.rsjettt.control.data.formatBytes
 import space.rsjettt.control.data.DeviceSnapshot
 import space.rsjettt.control.data.GameMonitor
+import space.rsjettt.control.data.SessionControl
+import space.rsjettt.control.data.SettingsRepository
+import space.rsjettt.control.data.formatDuration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Panel dalam game: geser tab di tepi kiri ke kanan.
@@ -76,6 +84,27 @@ class OverlayService : Service() {
     private var hudButton: View? = null
     private val hudValues = mutableListOf<TextView>()
     private var stats: TextView? = null
+    private var timer: TextView? = null
+    private var hudTimer: TextView? = null
+    private var sessionStart = 0L
+    private val scope: CoroutineScope = MainScope()
+
+    private fun elapsed() =
+        if (sessionStart > 0L) formatDuration(System.currentTimeMillis() - sessionStart) else "00:00:00"
+
+    /** Berdetak tiap detik hanya selama panel atau Info Monitor terlihat. */
+    private val second = object : Runnable {
+        override fun run() {
+            timer?.text = "DURASI BERMAIN  ${elapsed()}"
+            hudTimer?.text = elapsed()
+            if (timer != null || hudTimer != null) handler.postDelayed(this, 1_000)
+        }
+    }
+
+    private fun tickTimer() {
+        handler.removeCallbacks(second)
+        handler.post(second)
+    }
     private var temperatureGauge: GaugeView? = null
     private var ramGauge: GaugeView? = null
     private var tileWidth = 0
@@ -218,15 +247,24 @@ class OverlayService : Service() {
         windows = ui.getSystemService(WindowManager::class.java)
         monitor = DeviceMonitor(this)
         prefs = getSharedPreferences("overlay", Context.MODE_PRIVATE)
+        game = prefs.getString("active_game", "").orEmpty()
+        scope.launch(Dispatchers.Main) {
+            SettingsRepository(applicationContext).settings.collect {
+                sessionStart = it.sessionStart
+                tickTimer()
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.getStringExtra(EXTRA_GAME)?.let {
             game = it
+            prefs.edit().putString("active_game", it).apply()
             handler.post { applyProfile(Profile.of(this, it)) }
         }
         startInForeground()
         if (intent?.action == ACTION_STOP || !Settings.canDrawOverlays(this)) {
+            if (intent?.action == ACTION_STOP) SessionControl.end(this)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -258,10 +296,11 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        scope.cancel()
         handler.removeCallbacksAndMessages(null)
         network.shutdownNow()
         restoreBrightness()
-        listOfNotNull(handle, panel, hud, hudButton, notices).forEach { windows.removeView(it) }
+        listOfNotNull(handle, panel, hud, hudButton, notices).forEach { runCatching { windows.removeViewImmediate(it) } }
         handle = null
         panel = null
         notices = null
@@ -282,7 +321,7 @@ class OverlayService : Service() {
             .setSmallIcon(R.drawable.ic_stat_session)
             .setContentTitle("Panel dalam game aktif")
             .setContentText("Geser tab neon di tepi kiri ke kanan")
-            .addAction(Notification.Action.Builder(null, "Matikan", stop).build())
+            .addAction(Notification.Action.Builder(null, "Akhiri Sesi", stop).build())
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -428,6 +467,7 @@ class OverlayService : Service() {
         panel?.let { windows.removeView(it) }
         panel = null
         stats = null
+        timer = null
         temperatureGauge = null
         ramGauge = null
         rows.clear()
@@ -466,6 +506,13 @@ class OverlayService : Service() {
             setPadding(0, 0, 0, 0)
         }
         center.addView(stats, LinearLayout.LayoutParams(-1, -2))
+        timer = text("DURASI BERMAIN  ${elapsed()}", 11f).apply {
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(2))
+        }
+        center.addView(timer, LinearLayout.LayoutParams(-1, -2))
+        tickTimer()
         fun chips(names: List<String>, selected: () -> Int, onPick: (Int) -> Unit) {
             val row = LinearLayout(ui).apply { gravity = Gravity.CENTER }
             fun draw() {
@@ -508,10 +555,13 @@ class OverlayService : Service() {
             setPadding(dp(16), dp(6), dp(16), dp(4))
             setOnClickListener { closePanel() }
         })
-        footer.addView(text("⏻  MATIKAN", 11f, DANGER).apply {
+        footer.addView(text("⏻  AKHIRI SESI", 11f, DANGER).apply {
             chamfer()
             setPadding(dp(16), dp(6), dp(16), dp(4))
-            setOnClickListener { stopSelf() }
+            setOnClickListener {
+                SessionControl.end(this@OverlayService)
+                stopSelf()
+            }
         })
         center.addView(footer, LinearLayout.LayoutParams(-1, -2))
 
@@ -784,12 +834,14 @@ class OverlayService : Service() {
             hudButton?.let { button -> windows.removeView(button) }
             hud = null
             hudButton = null
+            hudTimer = null
             hudValues.clear()
             return
         }
         val itemWidth = dp(52)
         val buttonSize = dp(24)
-        val barWidth = itemWidth * HUD_ICONS.size + dp(8)
+        val timerWidth = dp(68)
+        val barWidth = itemWidth * HUD_ICONS.size + timerWidth + dp(8)
         val left = ((screenBounds().width() - barWidth - buttonSize) / 2).coerceAtLeast(0)
 
         val bar = LinearLayout(ui).apply {
@@ -809,6 +861,14 @@ class OverlayService : Service() {
             item.addView(value)
             bar.addView(item, LinearLayout.LayoutParams(itemWidth, -1))
         }
+        hudTimer = text(elapsed(), 9f).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setPadding(0, 0, 0, 0)
+        }
+        bar.addView(hudTimer, LinearLayout.LayoutParams(timerWidth, -1))
+        tickTimer()
         val button = text("+", 14f, Color.BLACK).apply {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER

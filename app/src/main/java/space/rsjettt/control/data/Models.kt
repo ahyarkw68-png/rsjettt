@@ -32,6 +32,7 @@ data class AppSettings(
     val animationIntensity: Float = 0.7f,
     val sessionStart: Long = 0L,
     val sessionStartBattery: Int = -1,
+    val lastDuration: Long = 0L,
     val history: List<Session> = emptyList(),
     val addedGames: Set<String> = emptySet(),
 ) {
